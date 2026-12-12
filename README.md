@@ -8,8 +8,8 @@ A responsive React + TypeScript starter website for exploring a proposed police-
 - Dashboard metrics remain unavailable until connected to verified data; module navigation and checklists are not proof of live operational data.
 - The Leave and Tasks UI has been added, but saving requires the reviewed SQL migration in `supabase/migrations/202612130001_leave_tasks.sql` to be applied to the intended Supabase project.
 - The security page is a manual review checklist, not an automated security audit. Existing `profiles`, `station_records`, and Storage RLS policies must be independently reviewed and tested.
-- The Document Vault depends on Supabase Storage configuration. Do not upload confidential documents until bucket privacy and object policies are verified.
-- The AI Agent Centre needs a separately configured gateway and approved profile. A successful static website build does not mean the AI service is running.
+- The Document Vault and Topic PDF Library depend on Supabase Storage configuration. Apply `supabase/migrations/202612130002_topic_pdf_storage.sql` after migration 001, inspect existing policies, and test with an approved admin and non-admin before uploading documents.
+- The Topic PDF Library supports administrator uploads and topic search. Storage policies must be applied and verified before uploads.
 - Does not connect to CCTNS, ICJS, police databases, citizen services, or any government system.
 - Legal library cards are a small catalogue with links to official sources, not a complete or authoritative law database.
 - Do not enter real complaints, names, phone numbers, addresses, evidence, personnel data, or confidential information.
@@ -98,13 +98,13 @@ jobs:
 
 Because the Vite `base` is set to `./`, this build is intended to work from a project repository path as well as a root path. GitHub Pages is static hosting only.
 
-## Local AI Agent Centre\n\nThe AI Agent Centre now includes a chat interface and six focused agents. It sends requests to the Node gateway in `api/server.mjs`, which validates the user's Supabase session and approved profile before calling Ollama. The browser does not call Ollama directly. The default browser gateway URL is `http://127.0.0.1:8787`; for a multi-user deployment, configure `VITE_AI_API_URL` to the approved private HTTPS gateway and restrict `ALLOWED_ORIGINS`.\n\nFollow `api/README.md` for setup and security limitations. Local models do not have unlimited compute: throughput depends on hardware and uptime, and the starter gateway limits requests. Do not enter real police or personal data until the department has approved the system. GitHub Pages is static hosting and is not itself a secure police-data environment.\n\n## Implemented in v0.1.0
+## Implemented in v0.1.0
 
 - Responsive dashboard and sidebar navigation.
 - English/Marathi UI toggle.
 - Synthetic complaint list, filters, search, and record detail modal.
 - Small legal-source catalogue and client-side keyword search.
-- AI agent selection and clearly labelled sample response.
+- Topic-based PDF library with admin-only upload interface (requires Storage policies).
 - Sample investigation checklist with session-only checkboxes.
 - Mock screens for registers, patrol, personnel, court compliance, document vault, integrations, and admin/audit.
 - Public demo disclaimers throughout relevant modules.
