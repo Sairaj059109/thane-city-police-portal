@@ -1,0 +1,55 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ai_internal
+    # Deliberately do not publish port 11434 to the internet.
+
+  api:
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    environment:
+      AI_HOST: 0.0.0.0
+      AI_PORT: 8787
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      SUPABASE_URL: ${SUPABASE_URL:?Set SUPABASE_URL in deploy/.env}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?Set SUPABASE_ANON_KEY in deploy/.env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS in deploy/.env}
+    depends_on:
+      - ollama
+    networks:
+      - ai_internal
+    # No host port: API is reachable only through Caddy inside Docker.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      AI_DOMAIN: ${AI_DOMAIN:?Set AI_DOMAIN in deploy/.env}
+      TLS_EMAIL: ${TLS_EMAIL:?Set TLS_EMAIL in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    networks:
+      - ai_internal
+
+networks:
+  ai_internal:
+
+volumes:
+  ollama_data:
+  caddy_data:
+  caddy_config:
