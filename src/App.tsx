@@ -12,7 +12,7 @@ type Lang = 'en' | 'mr'
 type PageKey =
   | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
-  | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'admin'
+  | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'users' | 'admin'
 type IconType = typeof Home
 
 const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string }[] = [
@@ -30,6 +30,7 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
   { key: 'security', icon: ShieldCheck, en: 'Security & access', mr: 'सुरक्षा व प्रवेश', group: 'ADMINISTRATION' },
   { key: 'integrations', icon: Plug, en: 'Integration hub', mr: 'एकत्रीकरण केंद्र', group: 'ADMINISTRATION' },
+  { key: 'users', icon: Users, en: 'User management', mr: 'वापरकर्ता व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'admin', icon: Settings, en: 'Admin & audit', mr: 'प्रशासन व ऑडिट', group: 'ADMINISTRATION' }
 ]
 
@@ -321,7 +322,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
   const isAdmin = profile.role === 'admin'
 
   const filteredNav = nav
-    .filter(n => isAdmin || n.key !== 'admin')
+    .filter(n => isAdmin || (n.key !== 'admin' && n.key !== 'users'))
     .filter(n => `${n.en} ${n.mr}`.toLowerCase().includes(query.toLowerCase()))
 
   const filteredLaws = laws.filter(l =>
@@ -474,7 +475,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
           {page === 'security' && <SecurityPage isMr={isMr} />}
           {page === 'integrations' && <IntegrationsPage isMr={isMr} />}
-          {page === 'admin' && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
+          {(page === 'admin' || page === 'users') && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
 
           <footer className="footer">
             <span>{t.footer}</span>
