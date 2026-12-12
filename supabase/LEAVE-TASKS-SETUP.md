@@ -30,3 +30,16 @@ The migration does **not** grant anyone admin status, approve accounts, change e
 ## Free hosting
 
 GitHub Pages can host the static UI at no charge. Supabase usage and any AI gateway are separate services and may have free-tier limits. The AI module is not guaranteed to be online just because the UI builds.
+
+
+## Topic PDF Library
+
+The portal's former AI page has been replaced by a searchable, topic-based PDF library inspired by the Indus Knowledge reference.
+
+1. Ensure the existing `station-files` bucket exists and is private.
+2. Apply `supabase/migrations/202612130002_topic_pdf_storage.sql` after migration 001.
+3. Inspect all existing `storage.objects` policies. PostgreSQL permissive policies combine with OR, so a broad existing policy could override the intended admin-only upload restriction. Remove or narrow any broad policy that grants unauthorised access to `topic-pdfs/`.
+4. Sign in with an approved admin account, open Topic PDF Library, enter a topic, and upload a PDF up to 20 MB.
+5. Test viewing/searching with an approved non-admin account, and verify that a non-admin cannot upload, replace, or delete topic PDFs.
+
+The page creates signed links that expire after one hour. GitHub Pages does not store PDFs itself; they are stored in Supabase Storage. Do not upload confidential operational documents until your department approves the hosting and you have tested the actual Storage policies.
