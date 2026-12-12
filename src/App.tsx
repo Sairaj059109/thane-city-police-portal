@@ -1157,7 +1157,7 @@ function Root() {
   }
 
   if (userId && profile && profile.is_approved) {
-    return <PortalWorkspace profile={profile} onSignOut={handleSignOut} />
+    return <PortalWorkspace profile={profile} onSignOut={handleSignOut} onProfileUpdate={setProfile} />
   }
 
   return (
