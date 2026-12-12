@@ -464,17 +464,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           )}
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
-          {page === 'ai' && (
-            <AiPage
-              isMr={isMr}
-              incident={incident}
-              setIncident={setIncident}
-              selected={selectedAgents}
-              setSelected={setSelectedAgents}
-              result={aiResult}
-              run={() => setAiResult(true)}
-            />
-          )}
+          {page === 'ai' && <AiPage isMr={isMr} />}
           {page === 'documents' && <FileVault section="documents" />}
           {page === 'documents' && (
             <GenericPage
@@ -641,39 +631,107 @@ function LawPage({ isMr, query, setQuery, records }: any) {
   )
 }
 
-function AiPage({ isMr, incident, setIncident, selected, setSelected, result, run }: any) {
-  const agents = [
-    { name: 'Legal research', mr: 'कायदेशीर संशोधन', desc: 'Potential provisions and source checking', icon: Scale },
-    { name: 'Procedure review', mr: 'प्रक्रिया पुनरावलोकन', desc: 'Procedural safeguards and missing facts', icon: ClipboardCheck },
-    { name: 'Case-law search', mr: 'न्यायनिर्णय शोध', desc: 'Find supporting and contrary judgments', icon: BookOpen },
-    { name: 'Investigation checklist', mr: 'तपास यादी', desc: 'Evidence gaps and task planning', icon: FileSearch },
-    { name: 'Drafting assistant', mr: 'मसुदा सहाय्यक', desc: 'Structured drafting guidance', icon: FileText },
-    { name: 'Independent reviewer', mr: 'स्वतंत्र पुनरावलोकक', desc: 'Challenge assumptions and uncertainty', icon: ShieldCheck }
+function AiPage({ isMr }: { isMr: boolean }) {
+  type ChatMessage = { role: 'user' | 'assistant'; content: string; agent?: string }
+  const agentList = [
+    { name: 'Legal research', mr: 'कायदेशीर संशोधन', desc: 'Issues and possible provisions', icon: Scale },
+    { name: 'Procedure review', mr: 'प्रक्रिया पुनरावलोकन', desc: 'Safeguards and missing facts', icon: ClipboardCheck },
+    { name: 'Case-law search', mr: 'न्यायनिर्णय शोध', desc: 'Research plan; no fabricated citations', icon: BookOpen },
+    { name: 'Investigation checklist', mr: 'तपास यादी', desc: 'Evidence-led task planning', icon: FileSearch },
+    { name: 'Drafting assistant', mr: 'मसुदा सहाय्यक', desc: 'Neutral drafts and templates', icon: FileText },
+    { name: 'Independent reviewer', mr: 'स्वतंत्र पुनरावलोकक', desc: 'Assumptions and alternative explanations', icon: ShieldCheck }
   ]
+  const [prompt, setPrompt] = useState('')
+  const [selected, setSelected] = useState<string[]>(['Legal research', 'Procedure review'])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [model, setModel] = useState('Checking local model…')
+  const apiBase = (import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(apiBase + '/api/health', { signal: controller.signal })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('AI gateway unavailable')))
+      .then(d => setModel(d.model ? 'Local model: ' + d.model : 'Local AI gateway connected'))
+      .catch(() => setModel('AI gateway not reachable'))
+    return () => controller.abort()
+  }, [apiBase])
+
+  const toggleAgent = (name: string) => setSelected(current =>
+    current.includes(name) ? current.filter(x => x !== name) : [...current, name]
+  )
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault()
+    const question = prompt.trim()
+    if (!question || busy) return
+    setError('')
+    setPrompt('')
+    setMessages(current => [...current, { role: 'user', content: question }])
+    setBusy(true)
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const token = sessionData.session?.access_token
+      if (sessionError || !token) throw new Error('Your sign-in session is unavailable. Please sign in again.')
+      const chosen = selected.length ? selected : ['general']
+      const context = [...messages.slice(-8), { role: 'user' as const, content: question }]
+        .map(m => (m.role === 'user' ? 'User' : (m.agent || 'Assistant')) + ': ' + m.content)
+        .join('\n\n')
+      for (const agent of chosen) {
+        const response = await fetch(apiBase + '/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ prompt: context, agent }),
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || 'AI request failed.')
+        setMessages(current => [...current, {
+          role: 'assistant',
+          agent: agent === 'general' ? 'General assistant' : agent,
+          content: data.answer
+        }])
+        if (data.model) setModel('Local model: ' + data.model)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'AI request failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="page-stack">
       <div className="ai-intro">
         <div className="ai-intro-icon"><Bot size={27}/></div>
         <div>
           <span className="eyebrow">AI AGENT CENTRE</span>
-          <h2>{isMr ? 'बहु-एजंट संशोधन कार्यक्षेत्र' : 'Multi-agent research workspace'}</h2>
-          <p>{isMr ? 'एक किंवा अनेक एजंट निवडून घटनेचे विश्लेषण करा.' : 'Select one or multiple agents to structure legal & procedural research.'}</p>
+          <h2>{isMr ? 'खाजगी स्थानिक AI कार्यक्षेत्र' : 'Private local AI workspace'}</h2>
+          <p>{isMr ? 'Ollama द्वारे स्थानिक मॉडेल; निवडलेले एजंट प्रश्नाचे उत्तर देतील.' : 'Ask a question and run it through one or more local AI agents.'}</p>
         </div>
-        <span className="coming-chip">READY</span>
+        <span className="coming-chip">{model.includes('not reachable') ? 'OFFLINE' : 'LOCAL AI'}</span>
+      </div>
+      <div className="integration-warning">
+        <Shield size={20}/>
+        <div>
+          <strong>{isMr ? 'गोपनीयता आणि मर्यादा' : 'Privacy and usage limits'}</strong>
+          <p>{isMr
+            ? 'मॉडेल या कॉन्फिगर केलेल्या सर्व्हरवर चालते. वास्तविक पोलीस माहिती वापरण्यापूर्वी अधिकृत मंजुरी घ्या. उत्तरे पडताळा.'
+            : 'Local inference avoids a hosted API token quota, but is limited by server hardware, uptime and configured request limits. Do not enter real case or personal data until your department approves this setup.'}</p>
+        </div>
       </div>
       <div className="ai-layout">
         <section className="panel agent-panel">
-          <div className="panel-heading"><div><h2>{isMr ? 'एजंट निवडा' : 'Select agents'}</h2><p>{isMr ? 'एक किंवा अनेक एजंट' : 'Run one or multiple agents'}</p></div><span className="agent-count">{selected.length}/6</span></div>
+          <div className="panel-heading">
+            <div><h2>{isMr ? 'एजंट निवडा' : 'Choose agents'}</h2><p>{isMr ? 'निवडलेल्या प्रत्येक एजंटकडून स्वतंत्र उत्तर' : 'Each selected agent returns its own answer'}</p></div>
+            <span className="agent-count">{selected.length}/6</span>
+          </div>
           <div className="agent-list">
-            {agents.map(a => {
+            {agentList.map(a => {
               const Icon = a.icon
               const checked = selected.includes(a.name)
               return (
-                <button
-                  key={a.name}
-                  className={`agent-option ${checked ? 'checked' : ''}`}
-                  onClick={() => setSelected(checked ? selected.filter((s: string) => s !== a.name) : [...selected, a.name])}
-                >
+                <button type="button" key={a.name} className={`agent-option ${checked ? 'checked' : ''}`} onClick={() => toggleAgent(a.name)}>
                   <span className="agent-icon"><Icon size={17}/></span>
                   <span className="agent-copy"><b>{isMr ? a.mr : a.name}</b><small>{a.desc}</small></span>
                   <span className={`fake-check ${checked ? 'on' : ''}`}>{checked ? '✓' : ''}</span>
@@ -681,25 +739,31 @@ function AiPage({ isMr, incident, setIncident, selected, setSelected, result, ru
               )
             })}
           </div>
+          <p className="field-hint"><LockKeyhole size={14}/>{isMr ? 'एजंट निवडले नसल्यास सामान्य सहाय्यक वापरला जाईल.' : 'No agent selected = general assistant. Requests are limited to 12 per user per minute by this starter gateway.'}</p>
         </section>
         <section className="panel ai-input-panel">
-          <div className="panel-heading"><div><h2>{isMr ? 'कार्य किंवा प्रश्न' : 'Task or question'}</h2><p>{isMr ? 'संवेदनशील वैयक्तिक माहिती टाळू नका' : 'Avoid entering sensitive PII'}</p></div><Sparkles size={18} className="muted-icon"/></div>
-          <label className="field-label">{isMr ? 'घटनेचे वर्णन' : 'Describe the scenario or legal question'}</label>
-          <textarea value={incident} onChange={e => setIncident(e.target.value)} placeholder={isMr ? 'घटनेतील तथ्ये किंवा कायदेशीर प्रश्न लिहा…' : 'Describe facts or legal research question…'} rows={7}/>
-          <div className="field-hint"><LockKeyhole size={14}/>{isMr ? 'अधिकृत पडताळणी आवश्यक.' : 'Verify outputs against official statutes and procedure.'}</div>
-          <button className="primary-button full" disabled={!selected.length || !incident.trim()} onClick={run}><Sparkles size={16}/>{isMr ? 'विश्लेषण तयार करा' : 'Run agent review'}</button>
+          <div className="panel-heading"><div><h2>{isMr ? 'AI शी संवाद' : 'Chat with local AI'}</h2><p>{model}</p></div><Sparkles size={18} className="muted-icon"/></div>
+          <div aria-live="polite" style={{ minHeight: 180, maxHeight: 520, overflowY: 'auto', display: 'grid', gap: 12, padding: '8px 0 16px' }}>
+            {!messages.length && <p className="field-hint">{isMr ? 'येथे प्रश्न विचारा. उत्तरांमध्ये अचूकता गृहीत धरू नका.' : 'Start with a general question, a drafting task, or a legal research issue. Answers are not verified legal advice.'}</p>}
+            {messages.map((m, i) => (
+              <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12, background: m.role === 'user' ? 'var(--surface, #f7f9fc)' : 'transparent' }}>
+                <strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>{m.role === 'user' ? (isMr ? 'आपला प्रश्न' : 'You') : (m.agent || 'AI assistant')}</strong>
+                <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.6 }}>{m.content}</div>
+                {m.role === 'assistant' && <button type="button" className="text-button" onClick={() => void navigator.clipboard?.writeText(m.content)}>{isMr ? 'उत्तर कॉपी करा' : 'Copy answer'}</button>}
+              </div>
+            ))}
+            {busy && <p role="status">{isMr ? 'स्थानिक मॉडेल उत्तर तयार करत आहे…' : 'Local model is generating a response…'}</p>}
+          </div>
+          <form onSubmit={e => void send(e)}>
+            <label className="field-label" htmlFor="ai-prompt">{isMr ? 'आपला प्रश्न' : 'Your question'}</label>
+            <textarea id="ai-prompt" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder={isMr ? 'आपला प्रश्न येथे लिहा…' : 'Ask anything…'} rows={5} maxLength={12000} disabled={busy}/>
+            <div className="field-hint"><LockKeyhole size={14}/>{isMr ? 'गोपनीय माहिती टाकू नका.' : 'Do not submit classified, sensitive, or personal information without formal approval.'}</div>
+            {error && <p role="alert" className="auth-msg">{error}</p>}
+            <button className="primary-button full" type="submit" disabled={busy || !prompt.trim()}><Sparkles size={16}/>{busy ? (isMr ? 'प्रक्रिया सुरू…' : 'Working…') : (isMr ? 'AI ला विचारा' : 'Send to AI')}</button>
+          </form>
         </section>
       </div>
-      {result && (
-        <section className="panel ai-result">
-          <div className="panel-heading"><div><h2>{isMr ? 'विश्लेषण आराखडा' : 'Review outline'}</h2><p>{isMr ? 'तथ्य व कलमांची पडताळणी करा' : 'Verify facts and statutory provisions'}</p></div><span className="status-pill pending">REVIEW</span></div>
-          <div className="result-callout"><Sparkles size={18}/><p>{isMr ? 'लागू कलमे व प्रक्रिया ठरवण्यापूर्वी घटनेचा कालक्रम, पुरावा आणि अधिकृत कायद्याचा मजकूर तपासा.' : 'Confirm incident timeline, evidence and current statutory text before selecting sections or procedure.'}</p></div>
-          <div className="result-grid">
-            <div><h3>{isMr ? 'पुढील पडताळणी' : 'Verification steps'}</h3><ul><li>{isMr ? 'घटनेचा कालक्रम निश्चित करा' : 'Establish incident timeline'}</li><li>{isMr ? 'पुरावे व नोंदी तपासा' : 'Review available records and evidence'}</li><li>{isMr ? 'अधिकृत कायदा तपासा' : 'Verify official statutory text'}</li></ul></div>
-            <div><h3>{isMr ? 'निवडलेले एजंट' : 'Selected agents'}</h3><div className="selected-agent-tags">{selected.map((s: string) => <span key={s}>{s}</span>)}</div></div>
-          </div>
-        </section>
-      )}
+      <p className="fine-print">AI responses can be wrong. Verify legal provisions and judgments against official current sources. This prototype is not an official government system and is not approved for operational decisions.</p>
     </div>
   )
 }
