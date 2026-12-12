@@ -96,6 +96,84 @@ const laws = [
   { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', source: 'https://www.mahapolice.gov.in/' }
 ]
 
+type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string }
+const STATUSES = ['Received', 'Under inquiry', 'Investigation', 'Closed']
+const SECTIONS: Record<string, string[]> = {
+  complaints: ['Complaint', 'FIR', 'Zero FIR', 'NC complaint'],
+  cases: ['Case diary', 'Panchanama', 'Seizure memo', 'Witness statement'],
+  registers: ['Station diary', 'NC register', 'Arrest register', 'Muddemal register'],
+  patrol: ['Beat patrol', 'Nakabandi', 'Night round', 'Patrol incident'],
+  personnel: ['Duty assignment', 'Leave note', 'Attendance note'],
+  courts: ['Court date', 'Charge-sheet deadline', 'Summons', 'Warrant'],
+}
+
+function StationRegister({ userId, section }: { userId: string; section: string }) {
+  const TYPES = SECTIONS[section]
+  const [rows, setRows] = useState<Entry[]>([])
+  const [type, setType] = useState(TYPES[0])
+  const [title, setTitle] = useState('')
+  const [details, setDetails] = useState('')
+  const [find, setFind] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ref = (id: number) => `TCP-${String(id).padStart(6, '0')}`
+
+  const load = async () => {
+    const { data, error } = await supabase.from('station_records').select('*').in('entry_type', TYPES).order('id', { ascending: false }).limit(200)
+    if (error) setMsg(error.message)
+    else setRows(data as Entry[])
+  }
+  useEffect(() => { void load() }, [])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const { data, error } = await supabase.from('station_records')
+      .insert({ entry_type: type, title: title.trim(), details: details.trim(), created_by: userId })
+      .select().single()
+    setBusy(false)
+    if (error) return setMsg(error.message)
+    setMsg(`Saved. Tracking number: ${ref((data as Entry).id)}`)
+    setTitle('')
+    setDetails('')
+    await load()
+  }
+
+  const setStatus = async (id: number, status: string) => {
+    const { data, error } = await supabase.from('station_records').update({ status }).eq('id', id).select()
+    setMsg(error ? error.message : data?.length ? `${ref(id)} updated.` : 'Only the creator or an admin can change this entry.')
+    await load()
+  }
+
+  const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status}`.toLowerCase().includes(find.toLowerCase()))
+  const box = { display: 'block', width: '100%', margin: '4px 0 12px', padding: 10, border: '1px solid var(--line)', borderRadius: 7 }
+
+  return <div className="page-stack">
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>New entry</h2>
+      <p>Test with made-up details until your department approves real data.</p>
+      <form onSubmit={e => void save(e)}>
+        <label>Type<select value={type} onChange={e => setType(e.target.value)} style={box}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>Subject<input required maxLength={150} value={title} onChange={e => setTitle(e.target.value)} style={box} /></label>
+        <label>Details<textarea required rows={4} value={details} onChange={e => setDetails(e.target.value)} style={box} /></label>
+        <button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save entry'}</button>
+      </form>
+      {msg && <p role="status">{msg}</p>}
+    </section>
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>Track entries</h2>
+      <input placeholder="Search number, type, subject or status" value={find} onChange={e => setFind(e.target.value)} style={box} />
+      {!shown.length && <p>No entries found.</p>}
+      {shown.map(r => <div key={r.id} style={{ borderTop: '1px solid var(--line)', padding: '12px 0' }}>
+        <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
+        <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
+        <small>{new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
+        <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
+      </div>)}
+    </section>
+  </div>
+}
+
 function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSignOut: () => Promise<void> }) {
   const [lang, setLang] = useState<Lang>('en')
   const [page, setPage] = useState<PageKey>('dashboard')
@@ -254,17 +332,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               go={go}
             />
           )}
-          {page === 'complaints' && (
-            <GenericPage
-              isMr={isMr}
-              icon={MessageSquareText}
-              title={isMr ? 'तक्रारी व FIR कार्यप्रवाह' : 'Complaints & FIR workflow'}
-              intro={isMr ? 'तक्रार नोंदणी, प्राथमिक पडताळणी आणि FIR टप्पे.' : 'Complaint intake, preliminary verification and FIR workflow stages.'}
-              rows={isMr
-                ? ['तक्रार अर्जाची पावती व नोंदणी', 'BNSS अंतर्गत प्राथमिक पडताळणी तपासणी', 'कलमे व घटनास्थळ तपशीलाची पडताळणी', 'पुढील तपासासाठी प्रकरणाचे हस्तांतरण']
-                : ['Log complaint receipt and reference details', 'Verify BNSS preliminary enquiry checklist', 'Confirm applicable sections and incident facts', 'Assign for investigation follow-up']}
-            />
-          )}
+          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'ai' && (
             <AiPage
@@ -275,61 +343,6 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               setSelected={setSelectedAgents}
               result={aiResult}
               run={() => setAiResult(true)}
-            />
-          )}
-          {page === 'cases' && (
-            <GenericPage
-              isMr={isMr}
-              icon={BriefcaseBusiness}
-              title={isMr ? 'तपास कार्यक्षेत्र' : 'Investigation workspace'}
-              intro={isMr ? 'प्रकरणाच्या टप्प्यांसाठी कामांची यादी.' : 'Task checklist for investigation milestones.'}
-              rows={isMr
-                ? ['तक्रार व उपलब्ध तथ्यांची पडताळणी', 'लागू कायदा व प्रक्रिया तपासणे', 'पुरावा व दस्तऐवज यादी तयार करणे', 'अधिकृत पुनरावलोकनासाठी पाठवणे']
-                : ['Review complaint and available facts', 'Verify applicable law and procedure', 'Prepare evidence and document checklist', 'Route for authorised review']}
-            />
-          )}
-          {page === 'registers' && (
-            <GenericPage
-              isMr={isMr}
-              icon={ClipboardList}
-              title={isMr ? 'नोंदवही सूची' : 'Station registers'}
-              intro={isMr ? 'पोलीस ठाणे नोंदवही कार्यसूची.' : 'Police station register checklist.'}
-              rows={isMr
-                ? ['दैनंदिन स्टेशन डायरी (SD)', 'आवक-जावक पत्रव्यवहार', 'मालमत्ता व जप्ती नोंद (मुद्देमाल)', 'समन्स व वॉरंट पाठपुरावा', 'अभ्यागत नोंद', 'आदेश व परिपत्रक नोंद', 'हरवलेली मालमत्ता नोंद', 'ड्युटी हस्तांतरण नोंद']
-                : ['General station diary (SD)', 'Inward/outward correspondence', 'Property and seizure register', 'Summons and warrant follow-up', 'Visitor register', 'Orders and circulars register', 'Lost property register', 'Duty handover register']}
-            />
-          )}
-          {page === 'patrol' && (
-            <GenericPage
-              isMr={isMr}
-              icon={MapPinned}
-              title={isMr ? 'बीट व गस्त नियोजन' : 'Beat & patrol planning'}
-              intro={isMr ? 'बीट गस्त व तपासणी कार्यसूची.' : 'Beat patrol and inspection task checklist.'}
-              rows={isMr
-                ? ['सकाळची बीट गस्त नोंद', 'समुदाय संपर्क व संवेदनशील ठिकाण तपासणी', 'वाहतूक व नाकाबंदी निरीक्षण', 'गस्त अहवाल तयार करणे']
-                : ['Morning beat patrol check', 'Community contact and hotspot check', 'Traffic and nakabandi observation', 'Prepare patrol summary report']}
-            />
-          )}
-          {page === 'personnel' && (
-            <GenericPage
-              isMr={isMr}
-              icon={Users}
-              title={isMr ? 'कर्मचारी व ड्युटी' : 'Personnel & duty planning'}
-              intro={isMr ? 'ड्युटी रोस्टर व कर्मचारी कार्यसूची.' : 'Duty roster and staff task checklist.'}
-              rows={isMr
-                ? ['दैनिक ड्युटी रोस्टर तपासणी', 'रजा अर्ज व मंजुरी पाठपुरावा', 'ड्युटी हस्तांतरण नोंद', 'प्रशिक्षण व सूचना पडताळणी', 'रोल-कॉल तपासणी']
-                : ['Daily duty roster verification', 'Leave request workflow', 'Duty handover log', 'Training and circular check', 'Roll-call checklist']}
-            />
-          )}
-          {page === 'courts' && (
-            <GenericPage
-              isMr={isMr}
-              icon={Gavel}
-              title={isMr ? 'न्यायालयीन अनुपालन' : 'Court & compliance tracker'}
-              intro={isMr ? 'न्यायालयीन मुदती व अहवाल कार्यसूची.' : 'Court dates and compliance checklist.'}
-              rows={isMr
-                ? ['आगामी न्यायालयीन तारखा तपासा', 'अहवाल सादरीकरण तपासणी', 'समन्स व वॉरंट बजावणी स्थिती', 'प्रलंबित अनुपालन पुनरावलोकन']
-                : ['Check upcoming court dates', 'Report submission checklist', 'Summons and warrant service status', 'Pending compliance review']}
             />
           )}
           {page === 'documents' && (
