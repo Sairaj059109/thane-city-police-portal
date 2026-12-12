@@ -702,6 +702,8 @@ function Root() {
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
+
   const fetchProfile = async (uid: string) => {
     setProfileError(null)
     const { data, error } = await supabase
@@ -710,6 +712,7 @@ function Root() {
       .eq('id', uid)
       .maybeSingle()
 
+    setLoadedFor(uid)
     if (error) {
       setProfileError(error.message)
       setProfile(null)
@@ -739,7 +742,8 @@ function Root() {
       setUserId(session?.user.id ?? null)
       setUserEmail(session?.user.email ?? null)
       if (session?.user.id) {
-        void fetchProfile(session.user.id)
+        // Deferred: querying inside this callback can stall supabase-js
+        setTimeout(() => void fetchProfile(session.user.id), 0)
       } else {
         setProfile(null)
       }
@@ -785,11 +789,11 @@ function Root() {
 @media(max-width:760px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-side{padding:24px 20px}.login-side h2{font-size:22px;max-width:none}}
 `
 
-  if (sessionLoading) {
+  if (sessionLoading || (userId && !profile && loadedFor !== userId)) {
     return (
       <main className="login">
         <style>{loginCss}</style>
-        <div className="login-main"><p>Checking session…</p></div>
+        <div className="login-main"><p>Loading your account…</p></div>
       </main>
     )
   }
