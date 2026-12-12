@@ -830,6 +830,15 @@ function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: Of
   const [profiles, setProfiles] = useState<OfficerProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [statusMsg, setStatusMsg] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [initialPassword, setInitialPassword] = useState('')
+  const [rank, setRank] = useState('Police Officer')
+  const [station, setStation] = useState(currentProfile.police_station || '')
+  const [role, setRole] = useState<'officer' | 'admin'>('officer')
+  const [busy, setBusy] = useState(false)
+  const [passwordTarget, setPasswordTarget] = useState('')
+  const [newPassword, setNewPassword] = useState('')
 
   const loadProfiles = async () => {
     setLoading(true)
@@ -837,76 +846,102 @@ function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: Of
       .from('profiles')
       .select('id, full_name, buckle_or_sevarth_id, rank, police_station, role, is_approved')
       .order('created_at', { ascending: false })
-    if (!error && data) {
-      setProfiles(data as OfficerProfile[])
-    }
+    if (error) setStatusMsg(error.message)
+    else if (data) setProfiles(data as OfficerProfile[])
     setLoading(false)
   }
 
-  useEffect(() => {
-    void loadProfiles()
-  }, [])
+  useEffect(() => { void loadProfiles() }, [])
+
+  const manageUser = async (body: Record<string, unknown>) => {
+    setBusy(true)
+    setStatusMsg('')
+    const { data, error } = await supabase.functions.invoke('admin-user-management', { body })
+    setBusy(false)
+    if (error || data?.error) {
+      setStatusMsg(data?.error || error?.message || (isMr ? 'वापरकर्ता कृती अयशस्वी.' : 'User action failed.'))
+      return false
+    }
+    setStatusMsg(data?.message || (isMr ? 'कृती पूर्ण झाली.' : 'Action completed.'))
+    await loadProfiles()
+    return true
+  }
+
+  const createUser = async (e: FormEvent) => {
+    e.preventDefault()
+    if (initialPassword.length < 12) {
+      setStatusMsg(isMr ? 'प्रारंभिक पासवर्ड किमान 12 अक्षरांचा असावा.' : 'Initial password must be at least 12 characters.')
+      return
+    }
+    const ok = await manageUser({
+      action: 'create_user', email: email.trim(), password: initialPassword,
+      full_name: fullName.trim(), rank: rank.trim(), police_station: station.trim(),
+      role, is_approved: true
+    })
+    if (ok) { setFullName(''); setEmail(''); setInitialPassword(''); }
+  }
+
+  const setUserPassword = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!passwordTarget || newPassword.length < 12) {
+      setStatusMsg(isMr ? 'वापरकर्ता निवडा आणि किमान 12 अक्षरांचा पासवर्ड द्या.' : 'Select a user and enter a password of at least 12 characters.')
+      return
+    }
+    const ok = await manageUser({ action: 'set_password', user_id: passwordTarget, password: newPassword })
+    if (ok) { setPasswordTarget(''); setNewPassword('') }
+  }
 
   const updateApproval = async (id: string, isApproved: boolean, role: 'officer' | 'admin') => {
     setStatusMsg('')
-    const { error } = await supabase
-      .from('profiles')
-      .update({ is_approved: isApproved, role })
-      .eq('id', id)
-    if (error) {
-      setStatusMsg(error.message)
-      return
-    }
-    setStatusMsg(isMr ? 'अधिकारी स्थिती अद्यतनित झाली.' : 'Officer profile updated.')
-    await loadProfiles()
+    const { error } = await supabase.from('profiles').update({ is_approved: isApproved, role }).eq('id', id)
+    if (error) setStatusMsg(error.message)
+    else { setStatusMsg(isMr ? 'अधिकारी स्थिती अद्यतनित झाली.' : 'Officer profile updated.'); await loadProfiles() }
   }
 
+  const fieldStyle = { display: 'block', width: '100%', margin: '4px 0 12px', padding: 10, border: '1px solid var(--line)', borderRadius: 7 }
   return (
     <div className="page-stack">
-      <section className="panel">
+      <section className="panel" style={{ padding: 18 }}>
         <div className="panel-heading">
-          <div>
-            <h2>{isMr ? 'अधिकारी खाते मंजुरी व भूमिका' : 'Officer approvals & roles'}</h2>
-            <p>{isMr ? 'नोंदणीकृत अधिकाऱ्यांना मंजुरी द्या किंवा भूमिका बदला. बदल सर्व्हरवरील RLS धोरणांनीही मर्यादित असणे आवश्यक आहे.' : 'Approve registered officers or assign admin privileges. Database RLS must independently enforce these actions.'}</p>
-            <p className="fine-print">{isMr ? 'स्वतःच्या खात्याची भूमिका किंवा मंजुरी बदलू नका. अधिकृत डेटासाठी वापरण्यापूर्वी प्रोफाइल आणि Storage RLS धोरणांची तपासणी करा.' : 'Do not change your own role or approval here. Review profile and Storage RLS policies before using real data.'}</p>
-          </div>
-          <span className="demo-chip">{currentProfile.role.toUpperCase()}</span>
+          <div><h2>{isMr ? 'वापरकर्ता तयार करा' : 'Create user account'}</h2><p>{isMr ? 'अधिकारीसाठी लॉगिन ईमेल व प्रारंभिक पासवर्ड तयार करा.' : 'Create an authenticated login for an officer with an initial password.'}</p></div>
+          <span className="demo-chip">{isMr ? 'प्रशासक' : 'ADMIN ONLY'}</span>
         </div>
-        {statusMsg && <div className="notice-inline"><ShieldCheck size={16}/>{statusMsg}</div>}
-        {loading ? (
-          <p className="fine-print">{isMr ? 'लोड होत आहे…' : 'Loading profiles…'}</p>
-        ) : (
-          <div className="role-list">
-            {profiles.map(p => (
-              <div className="role-row" key={p.id}>
-                <div className="role-avatar blue"><Fingerprint size={16}/></div>
-                <div className="role-copy">
-                  <strong>{p.full_name}</strong>
-                  <span>{p.rank} • {p.police_station}{p.buckle_or_sevarth_id ? ` • ${p.buckle_or_sevarth_id}` : ''}</span>
-                </div>
-                <div className="head-actions">
-                  {p.id === currentProfile.id
-                    ? <span className="fine-print">{isMr ? 'आपले खाते' : 'Your account'}</span>
-                    : <>
-                      <button
-                        className="outline-button small"
-                        onClick={() => void updateApproval(p.id, !p.is_approved, p.role)}
-                      >
-                        {p.is_approved ? (isMr ? 'मंजूर' : 'Approved') : (isMr ? 'मंजूर करा' : 'Approve')}
-                      </button>
-                      <button
-                        className="outline-button small"
-                        onClick={() => void updateApproval(p.id, true, p.role === 'admin' ? 'officer' : 'admin')}
-                      >
-                        {p.role === 'admin' ? (isMr ? 'अधिकारी करा' : 'Set Officer') : (isMr ? 'प्रशासक करा' : 'Make Admin')}
-                      </button>
-                    </>}
-                </div>
-              </div>
-            ))}
+        <form onSubmit={e => void createUser(e)}>
+          <label>{isMr ? 'पूर्ण नाव' : 'Full name'}<input required maxLength={120} value={fullName} onChange={e => setFullName(e.target.value)} style={fieldStyle}/></label>
+          <label>{isMr ? 'लॉगिन ईमेल' : 'Login email'}<input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={fieldStyle}/></label>
+          <div className="content-grid">
+            <label>{isMr ? 'पद / दर्जा' : 'Rank / designation'}<input required maxLength={100} value={rank} onChange={e => setRank(e.target.value)} style={fieldStyle}/></label>
+            <label>{isMr ? 'पोलीस ठाणे / कार्यालय' : 'Police station / office'}<input required maxLength={160} value={station} onChange={e => setStation(e.target.value)} style={fieldStyle}/></label>
           </div>
-        )}
+          <label>{isMr ? 'प्रवेश भूमिका' : 'Access role'}<select value={role} onChange={e => setRole(e.target.value as 'officer' | 'admin')} style={fieldStyle}><option value="officer">{isMr ? 'अधिकारी' : 'Officer'}</option><option value="admin">{isMr ? 'प्रशासक' : 'Administrator'}</option></select></label>
+          <label>{isMr ? 'प्रारंभिक पासवर्ड (किमान 12 अक्षरे)' : 'Initial password (minimum 12 characters)'}<input required type="password" minLength={12} autoComplete="new-password" value={initialPassword} onChange={e => setInitialPassword(e.target.value)} style={fieldStyle}/></label>
+          <p className="fine-print">{isMr ? 'पासवर्ड GitHub मध्ये जतन होत नाही. वापरकर्त्याला तो सुरक्षितपणे द्या आणि पहिल्या लॉगिननंतर बदलण्यास सांगा.' : 'Passwords are never stored in GitHub. Share the initial password securely and ask the user to change it after first sign-in.'}</p>
+          <button className="primary-button" disabled={busy}>{busy ? (isMr ? 'प्रक्रिया सुरू…' : 'Working…') : (isMr ? 'वापरकर्ता तयार करा' : 'Create account')}</button>
+        </form>
       </section>
+      <section className="panel" style={{ padding: 18 }}>
+        <h2>{isMr ? 'पासवर्ड बदला' : 'Set / reset a user password'}</h2>
+        <form onSubmit={e => void setUserPassword(e)}>
+          <label>{isMr ? 'वापरकर्ता' : 'User'}<select required value={passwordTarget} onChange={e => setPasswordTarget(e.target.value)} style={fieldStyle}><option value="">{isMr ? 'वापरकर्ता निवडा' : 'Select user'}</option>{profiles.filter(p => p.id !== currentProfile.id).map(p => <option key={p.id} value={p.id}>{p.full_name} — {p.police_station}</option>)}</select></label>
+          <label>{isMr ? 'नवीन पासवर्ड (किमान 12 अक्षरे)' : 'New password (minimum 12 characters)'}<input required type="password" minLength={12} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} style={fieldStyle}/></label>
+          <button className="outline-button" disabled={busy}>{busy ? (isMr ? 'प्रक्रिया सुरू…' : 'Working…') : (isMr ? 'पासवर्ड सेट करा' : 'Set password')}</button>
+        </form>
+      </section>
+      <section className="panel" style={{ padding: 18 }}>
+        <div className="panel-heading"><div><h2>{isMr ? 'अधिकारी खाते मंजुरी व भूमिका' : 'User accounts, approvals & roles'}</h2><p>{isMr ? 'मंजुरी व भूमिका नियंत्रण.' : 'Approve accounts and review access roles.'}</p></div><button className="outline-button small" onClick={() => void loadProfiles()}>{isMr ? 'रीफ्रेश' : 'Refresh'}</button></div>
+        {statusMsg && <div className="notice-inline"><ShieldCheck size={16}/>{statusMsg}</div>}
+        {loading ? <p className="fine-print">{isMr ? 'लोड होत आहे…' : 'Loading users…'}</p> : <div className="role-list">
+          {profiles.map(p => <div className="role-row" key={p.id}>
+            <div className="role-avatar blue"><Fingerprint size={16}/></div>
+            <div className="role-copy"><strong>{p.full_name}</strong><span>{p.rank} • {p.police_station}{p.buckle_or_sevarth_id ? ` • ${p.buckle_or_sevarth_id}` : ''}</span><span>{p.role.toUpperCase()} · {p.is_approved ? (isMr ? 'मंजूर' : 'Approved') : (isMr ? 'प्रलंबित' : 'Pending')}</span></div>
+            <div className="head-actions">{p.id === currentProfile.id ? <span className="fine-print">{isMr ? 'आपले खाते' : 'Your account'}</span> : <>
+              <button className="outline-button small" onClick={() => void updateApproval(p.id, !p.is_approved, p.role)}>{p.is_approved ? (isMr ? 'मंजूर' : 'Approved') : (isMr ? 'मंजूर करा' : 'Approve')}</button>
+              <button className="outline-button small" onClick={() => void updateApproval(p.id, true, p.role === 'admin' ? 'officer' : 'admin')}>{p.role === 'admin' ? (isMr ? 'अधिकारी करा' : 'Set Officer') : (isMr ? 'प्रशासक करा' : 'Make Admin')}</button>
+            </>}</div>
+          </div>)}
+        </div>}
+      </section>
+      <div className="integration-warning"><ShieldCheck size={18}/><div><strong>{isMr ? 'सर्व्हर फंक्शन आवश्यक' : 'Secure server function required'}</strong><p>{isMr ? 'खाते आणि पासवर्ड कृतींसाठी Supabase Edge Function admin-user-management deploy करा. Service-role key कधीही ब्राउझर किंवा GitHub मध्ये ठेवू नका.' : 'Account and password actions require the admin-user-management Supabase Edge Function. Never put the service-role key in the browser or GitHub.'}</p></div></div>
     </div>
   )
 }
