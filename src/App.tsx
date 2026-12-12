@@ -468,7 +468,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           )}
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
-          {page === 'topics' && <AiPage isMr={isMr} />}
+          {page === 'topics' && <TopicPdfLibrary isMr={isMr} isAdmin={isAdmin} />}
           {page === 'documents' && <DocumentsPage isMr={isMr} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
@@ -560,7 +560,7 @@ function Dashboard({ t, isMr, modules, go }: any) {
           <button className="quick-action" onClick={() => go('complaints')}><span className="quick-icon blue"><MessageSquareText size={17}/></span><span><b>{t.newComplaint}</b><small>{isMr ? 'तक्रार कार्यप्रवाह उघडा' : 'Open complaint workflow'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('law')}><span className="quick-icon violet"><BookOpen size={17}/></span><span><b>{t.searchLaw}</b><small>{isMr ? 'कायदे व स्रोत शोधा' : 'Search acts and sources'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('cases')}><span className="quick-icon amber"><ListChecks size={17}/></span><span><b>{t.draft}</b><small>{isMr ? 'तपास कामांची यादी' : 'Investigation task checklist'}</small></span><span className="quick-arrow">↗</span></button>
-          <button className="quick-action" onClick={() => go('topics')}><span className="quick-icon green"><FileText size={17}/></span><span><b>{t.aiReview}</b><small>{isMr ? 'PDF संग्रह कार्यक्षेत्र' : 'AI research workspace'}</small></span><span className="quick-arrow">↗</span></button>
+          <button className="quick-action" onClick={() => go('topics')}><span className="quick-icon green"><FileText size={17}/></span><span><b>{t.aiReview}</b><small>{isMr ? 'PDF संग्रह कार्यक्षेत्र' : 'Search and open topic PDFs'}</small></span><span className="quick-arrow">↗</span></button>
         </section>
       </div>
       <section className="module-section">
@@ -640,7 +640,7 @@ function SecurityPage({ isMr }: { isMr: boolean }) {
     { title: isMr ? 'Supabase Row Level Security (RLS)' : 'Supabase Row Level Security (RLS)', detail: isMr ? 'profiles, station_records, आणि Storage बकेटच्या SELECT/INSERT/UPDATE/DELETE धोरणांची प्रत्यक्ष तपासणी करा.' : 'Inspect actual SELECT/INSERT/UPDATE/DELETE policies for profiles, station_records, and the Storage bucket.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
     { title: isMr ? 'भूमिका व खाते मंजुरी' : 'Role and account approval', detail: isMr ? 'फक्त मंजूर admin ने इतर खाते मंजूर करावे किंवा भूमिका बदलावी. स्वतःला admin बनवण्याचा प्रयत्न रोखला जातो याची चाचणी करा.' : 'Only an approved admin should approve accounts or change roles. Test that self-approval and self-promotion are denied.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
     { title: isMr ? 'दस्तऐवज स्टोरेज' : 'Document storage', detail: isMr ? 'station-files बकेट खाजगी ठेवा; signed URL कालमर्यादा, upload path आणि delete धोरण तपासा.' : 'Keep station-files private; review signed URL expiry, upload paths, and delete policies.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
-    { title: isMr ? 'PDF दस्तऐवज प्रवेश' : 'PDF document access', detail: isMr ? 'मंजुरी मिळेपर्यंत वास्तविक प्रकरण, पुरावे, नागरिक किंवा कर्मचारी माहिती AI मध्ये टाकू नका.' : 'Do not enter real case, evidence, citizen, or personnel data into AI until the environment is approved.', status: isMr ? 'वापर मर्यादित' : 'Use restricted' },
+    { title: isMr ? 'PDF दस्तऐवज प्रवेश' : 'PDF document access', detail: isMr ? 'मंजुरी मिळेपर्यंत वास्तविक प्रकरण, पुरावे, नागरिक किंवा कर्मचारी माहिती PDF संग्रह वापरण्यापूर्वी प्रवेश धोरणे तपासा.' : 'Keep documents restricted to approved users. Review Storage policies before uploading confidential records.', status: isMr ? 'वापर मर्यादित' : 'Use restricted' },
     { title: isMr ? 'बॅकअप व पुनर्संचयित चाचणी' : 'Backup and restore test', detail: isMr ? 'डेटाबेस बॅकअप, पुनर्संचयित प्रक्रिया आणि घटना प्रतिसादाची नोंद तपासा.' : 'Verify database backups, restore procedures, and incident response documentation.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
   ]
   return <div className="page-stack">
