@@ -13,7 +13,7 @@ type Lang = 'en' | 'mr'
 type PageKey =
   | 'dashboard' | 'complaints' | 'law' | 'ai' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
-  | 'documents' | 'leave' | 'tasks' | 'integrations' | 'admin'
+  | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'admin'
 type IconType = typeof Home
 
 const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string }[] = [
@@ -29,6 +29,7 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'documents', icon: FolderLock, en: 'Document vault', mr: 'दस्तऐवज संग्रह', group: 'ADMINISTRATION' },
   { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
+  { key: 'security', icon: ShieldCheck, en: 'Security & access', mr: 'सुरक्षा व प्रवेश', group: 'ADMINISTRATION' },
   { key: 'integrations', icon: Plug, en: 'Integration hub', mr: 'एकत्रीकरण केंद्र', group: 'ADMINISTRATION' },
   { key: 'admin', icon: Settings, en: 'Admin & audit', mr: 'प्रशासन व ऑडिट', group: 'ADMINISTRATION' }
 ]
@@ -353,6 +354,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
     { key: 'documents' as PageKey, icon: FolderLock, title: isMr ? 'दस्तऐवज संग्रह' : 'Document vault', desc: isMr ? 'दस्तऐवज टेम्पलेट व प्रवेश नियंत्रण' : 'Document templates and access control', count: '06' },
     { key: 'leave' as PageKey, icon: CalendarClock, title: isMr ? 'रजा व्यवस्थापन' : 'Leave management', desc: isMr ? 'रजेचे अर्ज व मंजुरी स्थिती' : 'Leave requests and approval status', count: '—' },
     { key: 'tasks' as PageKey, icon: ListChecks, title: isMr ? 'कामे व मुदती' : 'Tasks & deadlines', desc: isMr ? 'कामांची जबाबदारी व प्रगती' : 'Assignments, due dates and progress', count: '—' },
+    { key: 'security' as PageKey, icon: ShieldCheck, title: isMr ? 'सुरक्षा व प्रवेश' : 'Security & access', desc: isMr ? 'प्रवेश धोरणे व पडताळणी सूची' : 'Access policies and review checklist', count: '!' },
     { key: 'integrations' as PageKey, icon: Plug, title: isMr ? 'एकत्रीकरण केंद्र' : 'Integration hub', desc: isMr ? 'अधिकृत पोर्टल जोडणी' : 'Official portal connectors', count: '04' },
     { key: 'admin' as PageKey, icon: Settings, title: isMr ? 'प्रशासन व ऑडिट' : 'Admin & audit', desc: isMr ? 'अधिकारी मंजुरी, भूमिका व नियंत्रण' : 'Officer approvals, roles and controls', count: '03' },
     { key: 'personnel' as PageKey, icon: CalendarClock, title: isMr ? 'ड्युटी नियोजन' : 'Duty planning', desc: isMr ? 'शिफ्ट व ड्युटी नेमणुका' : 'Shift and duty assignments', count: '05' }
@@ -474,6 +476,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           {page === 'documents' && <DocumentsPage isMr={isMr} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
+          {page === 'security' && <SecurityPage isMr={isMr} />}
           {page === 'integrations' && <IntegrationsPage isMr={isMr} />}
           {page === 'admin' && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
 
@@ -570,7 +573,7 @@ function Dashboard({ t, isMr, modules, go }: any) {
           <button className="outline-button small" onClick={() => go('complaints')}>{t.open} <ArrowUpRight size={14}/></button>
         </div>
         <div className="module-grid">
-          {modules.slice(0, 8).map((m: any) => {
+          {modules.map((m: any) => {
             const Icon = m.icon
             return (
               <button className="module-card" key={m.key + m.title} onClick={() => go(m.key)}>
@@ -760,6 +763,27 @@ function AiPage({ isMr }: { isMr: boolean }) {
 
 type LeaveRequest = { id: string; user_id: string; leave_type: string; start_date: string; end_date: string; reason: string; status: string; reviewer_note: string | null; created_at: string }
 type WorkTask = { id: string; title: string; description: string; due_date: string | null; priority: string; status: string; created_by: string; assigned_to: string | null; station: string | null; created_at: string }
+
+function SecurityPage({ isMr }: { isMr: boolean }) {
+  const items = [
+    { title: isMr ? 'Supabase Row Level Security (RLS)' : 'Supabase Row Level Security (RLS)', detail: isMr ? 'profiles, station_records, आणि Storage बकेटच्या SELECT/INSERT/UPDATE/DELETE धोरणांची प्रत्यक्ष तपासणी करा.' : 'Inspect actual SELECT/INSERT/UPDATE/DELETE policies for profiles, station_records, and the Storage bucket.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
+    { title: isMr ? 'भूमिका व खाते मंजुरी' : 'Role and account approval', detail: isMr ? 'फक्त मंजूर admin ने इतर खाते मंजूर करावे किंवा भूमिका बदलावी. स्वतःला admin बनवण्याचा प्रयत्न रोखला जातो याची चाचणी करा.' : 'Only an approved admin should approve accounts or change roles. Test that self-approval and self-promotion are denied.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
+    { title: isMr ? 'दस्तऐवज स्टोरेज' : 'Document storage', detail: isMr ? 'station-files बकेट खाजगी ठेवा; signed URL कालमर्यादा, upload path आणि delete धोरण तपासा.' : 'Keep station-files private; review signed URL expiry, upload paths, and delete policies.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
+    { title: isMr ? 'AI गोपनीयता' : 'AI privacy', detail: isMr ? 'मंजुरी मिळेपर्यंत वास्तविक प्रकरण, पुरावे, नागरिक किंवा कर्मचारी माहिती AI मध्ये टाकू नका.' : 'Do not enter real case, evidence, citizen, or personnel data into AI until the environment is approved.', status: isMr ? 'वापर मर्यादित' : 'Use restricted' },
+    { title: isMr ? 'बॅकअप व पुनर्संचयित चाचणी' : 'Backup and restore test', detail: isMr ? 'डेटाबेस बॅकअप, पुनर्संचयित प्रक्रिया आणि घटना प्रतिसादाची नोंद तपासा.' : 'Verify database backups, restore procedures, and incident response documentation.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
+  ]
+  return <div className="page-stack">
+    <div className="integration-warning"><ShieldCheck size={20}/><div><strong>{isMr ? 'सुरक्षा स्थिती: अद्याप प्रमाणित नाही' : 'Security status: not yet verified'}</strong><p>{isMr ? 'हा पृष्ठ तपासणी सूची आहे; तो स्वयंचलित सुरक्षा ऑडिट नाही. सर्व तपासण्या पूर्ण होईपर्यंत वास्तविक किंवा गोपनीय पोलीस डेटा वापरू नका.' : 'This page is a review checklist, not an automated security audit. Do not use real or confidential police data until all checks are completed.'}</p></div></div>
+    <section className="panel" style={{ padding: 18 }}>
+      <div className="panel-heading"><div><h2>{isMr ? 'प्रवेश व गोपनीयता तपासणी' : 'Access and privacy review'}</h2><p>{isMr ? 'डेटाबेस व होस्टिंग प्रशासकासोबत प्रत्येक बाब तपासा.' : 'Review each item with the database and hosting administrator.'}</p></div><span className="demo-chip">{isMr ? 'पडताळलेले नाही' : 'Not verified'}</span></div>
+      {items.map((item, index) => <div key={item.title} style={{ borderTop: '1px solid var(--line)', padding: '14px 0' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}><strong>{String(index + 1).padStart(2,'0')} · {item.title}</strong><span className="demo-chip">{item.status}</span></div>
+        <p>{item.detail}</p>
+      </div>)}
+      <p className="fine-print">{isMr ? 'मार्गदर्शक: ' : 'Setup guide: '}<a href="https://github.com/Sairaj059109/thane-city-police-portal/blob/main/supabase/LEAVE-TASKS-SETUP.md" target="_blank" rel="noreferrer">{isMr ? 'रजा व कामे डेटाबेस सेटअप' : 'Leave and Tasks database setup'}</a></p>
+    </section>
+  </div>
+}
 
 function DocumentsPage({ isMr }: { isMr: boolean }) {
   return <div className="page-stack">
