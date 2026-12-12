@@ -1,8 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 
+// Use the matching URL and publishable (browser-safe) key from the build environment
+// when configured. The fallback keeps the existing demo project usable locally.
+// Never put a Supabase service_role/secret key in this client-side file.
 const supabaseUrl =
   import.meta.env.VITE_SUPABASE_URL || 'https://wflzuzviubzsamlhjirr.supabase.co'
-const supabaseAnonKey = 'sb_publishable_trMDAU6wcwnq4Pu_0jsWQw_vSxk01Br'
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_trMDAU6wcwnq4Pu_0jsWQw_vSxk01Br'
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 
