@@ -4,12 +4,14 @@ A responsive React + TypeScript starter website for exploring a proposed police-
 
 ## Safety and scope
 
-- Uses synthetic sample records only.
+- This repository is a public demo/prototype, not an official Maharashtra Police system or an approved operational environment.
+- Dashboard metrics remain unavailable until connected to verified data; module navigation and checklists are not proof of live operational data.
+- The Leave and Tasks UI has been added, but saving requires the reviewed SQL migration in `supabase/migrations/202612130001_leave_tasks.sql` to be applied to the intended Supabase project.
+- The security page is a manual review checklist, not an automated security audit. Existing `profiles`, `station_records`, and Storage RLS policies must be independently reviewed and tested.
+- The Document Vault depends on Supabase Storage configuration. Do not upload confidential documents until bucket privacy and object policies are verified.
+- The AI Agent Centre needs a separately configured gateway and approved profile. A successful static website build does not mean the AI service is running.
 - Does not connect to CCTNS, ICJS, police databases, citizen services, or any government system.
-- The AI Agent Centre can call a separately configured private Ollama gateway; it is unavailable until that gateway and Supabase profile checks are configured.
-- Login/roles and audit views are mock-ups, not real authentication or access control.
-- Document vault, uploads, cloud storage, offline synchronisation, and server persistence are not implemented.
-- Legal library cards are a small sample catalogue with links to official sources, not a complete or authoritative law database.
+- Legal library cards are a small catalogue with links to official sources, not a complete or authoritative law database.
 - Do not enter real complaints, names, phone numbers, addresses, evidence, personnel data, or confidential information.
 - Do not present the public demo as an official government service or use it for operational decisions.
 
