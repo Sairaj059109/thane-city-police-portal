@@ -1,17 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, Bot, BriefcaseBusiness,
-  CalendarClock, CheckCircle2, ChevronDown, ClipboardCheck, ClipboardList, Database,
-  ExternalLink, FileSearch, FileText, Fingerprint, FolderLock, Gavel, Home,
+  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness,
+  CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
+  ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu,
-  MessageSquareText, Plug, Scale, Search, Settings, Shield, ShieldCheck,
-  Sparkles, Users, X
+  MessageSquareText, Plug, Scale, Search, Settings, Shield, ShieldCheck, Users, X
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
 
 type Lang = 'en' | 'mr'
 type PageKey =
-  | 'dashboard' | 'complaints' | 'law' | 'ai' | 'cases'
+  | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
   | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'admin'
 type IconType = typeof Home
@@ -25,7 +24,7 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'personnel', icon: Users, en: 'Personnel & duty', mr: 'कर्मचारी व ड्युटी', group: 'OPERATIONS' },
   { key: 'courts', icon: Gavel, en: 'Courts & compliance', mr: 'न्यायालय व अनुपालन', group: 'OPERATIONS' },
   { key: 'law', icon: Scale, en: 'Law & case-law library', mr: 'कायदे व न्यायनिर्णय', group: 'INTELLIGENCE' },
-  { key: 'ai', icon: Bot, en: 'AI Agent Centre', mr: 'AI एजंट केंद्र', group: 'INTELLIGENCE' },
+  { key: 'topics', icon: FileText, en: 'Topic PDF Library', mr: 'विषयानुसार PDF संग्रह', group: 'INTELLIGENCE' },
   { key: 'documents', icon: FolderLock, en: 'Document vault', mr: 'दस्तऐवज संग्रह', group: 'ADMINISTRATION' },
   { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
@@ -53,7 +52,7 @@ const copy = {
     newComplaint: 'Complaints & FIR desk',
     searchLaw: 'Search law library',
     draft: 'Investigation checklist',
-    aiReview: 'Ask AI assistant',
+    aiReview: 'Browse topic PDFs',
     notices: 'Operational notice',
     noticeText: 'Verify all statutory provisions, case law, and departmental procedures against official records.',
     open: 'Open module',
@@ -79,7 +78,7 @@ const copy = {
     newComplaint: 'तक्रारी व FIR विभाग',
     searchLaw: 'कायदे शोधा',
     draft: 'तपास कामांची यादी',
-    aiReview: 'AI सहाय्यकाला विचारा',
+    aiReview: 'विषयानुसार PDF पहा',
     notices: 'महत्त्वाची सूचना',
     noticeText: 'सर्व कायदेशीर कलमे, न्यायनिर्णय आणि कार्यपद्धती अधिकृत स्रोतांवरून तपासा.',
     open: 'मॉड्यूल उघडा',
@@ -313,9 +312,6 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [lawQuery, setLawQuery] = useState('')
-  const [incident, setIncident] = useState('')
-  const [selectedAgents, setSelectedAgents] = useState(['Legal research', 'Procedure review'])
-  const [aiResult, setAiResult] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(true)
 
   useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
@@ -345,7 +341,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
   const moduleCards = [
     { key: 'complaints' as PageKey, icon: MessageSquareText, title: isMr ? 'तक्रारी व FIR कार्यप्रवाह' : 'Complaints & FIR workflow', desc: isMr ? 'प्राप्ती, वर्गीकरण, स्थिती आणि पाठपुरावा' : 'Intake, classification, status and follow-up', count: '01' },
     { key: 'law' as PageKey, icon: Scale, title: isMr ? 'कायदे व न्यायनिर्णय' : 'Law & case-law library', desc: isMr ? 'कायदे, दुरुस्त्या आणि स्रोत' : 'Acts, amendments and official sources', count: String(laws.length).padStart(2, '0') },
-    { key: 'ai' as PageKey, icon: Bot, title: isMr ? 'AI एजंट केंद्र' : 'AI Agent Centre', desc: isMr ? 'बहु-एजंट संशोधन कार्यक्षेत्र' : 'Multi-agent research workspace', count: '06' },
+    { key: 'topics' as PageKey, icon: FileText, title: isMr ? 'विषयानुसार PDF संग्रह' : 'Topic PDF Library', desc: isMr ? 'विषयवार PDF दस्तऐवज' : 'Manual PDF library', count: '06' },
     { key: 'cases' as PageKey, icon: BriefcaseBusiness, title: isMr ? 'गुन्हे व तपास' : 'Case & investigation', desc: isMr ? 'तपास टप्पे व कामांची यादी' : 'Investigation stages and task lists', count: '02' },
     { key: 'registers' as PageKey, icon: ClipboardList, title: isMr ? 'पोलीस ठाणे नोंदवही' : 'Station registers', desc: isMr ? 'डिजिटल नोंदवही कार्यप्रवाह' : 'Digital register workflows', count: '08' },
     { key: 'patrol' as PageKey, icon: MapPinned, title: isMr ? 'बीट व गस्त' : 'Beat & patrol', desc: isMr ? 'गस्त नियोजन व बीट कार्य' : 'Patrol planning and beat tasks', count: '04' },
@@ -472,7 +468,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           )}
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
-          {page === 'ai' && <AiPage isMr={isMr} />}
+          {page === 'topics' && <AiPage isMr={isMr} />}
           {page === 'documents' && <DocumentsPage isMr={isMr} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
@@ -559,12 +555,12 @@ function Dashboard({ t, isMr, modules, go }: any) {
         <section className="panel quick-panel">
           <div className="panel-heading">
             <div><h2>{t.quick}</h2><p>{isMr ? 'सामान्य कृती' : 'Common actions'}</p></div>
-            <Sparkles size={17} className="muted-icon"/>
+            <FileText size={17} className="muted-icon"/>
           </div>
           <button className="quick-action" onClick={() => go('complaints')}><span className="quick-icon blue"><MessageSquareText size={17}/></span><span><b>{t.newComplaint}</b><small>{isMr ? 'तक्रार कार्यप्रवाह उघडा' : 'Open complaint workflow'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('law')}><span className="quick-icon violet"><BookOpen size={17}/></span><span><b>{t.searchLaw}</b><small>{isMr ? 'कायदे व स्रोत शोधा' : 'Search acts and sources'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('cases')}><span className="quick-icon amber"><ListChecks size={17}/></span><span><b>{t.draft}</b><small>{isMr ? 'तपास कामांची यादी' : 'Investigation task checklist'}</small></span><span className="quick-arrow">↗</span></button>
-          <button className="quick-action" onClick={() => go('ai')}><span className="quick-icon green"><Bot size={17}/></span><span><b>{t.aiReview}</b><small>{isMr ? 'AI संशोधन कार्यक्षेत्र' : 'AI research workspace'}</small></span><span className="quick-arrow">↗</span></button>
+          <button className="quick-action" onClick={() => go('topics')}><span className="quick-icon green"><FileText size={17}/></span><span><b>{t.aiReview}</b><small>{isMr ? 'PDF संग्रह कार्यक्षेत्र' : 'AI research workspace'}</small></span><span className="quick-arrow">↗</span></button>
         </section>
       </div>
       <section className="module-section">
@@ -623,143 +619,18 @@ function LawPage({ isMr, query, setQuery, records }: any) {
   )
 }
 
-function AiPage({ isMr }: { isMr: boolean }) {
-  type ChatMessage = { role: 'user' | 'assistant'; content: string; agent?: string }
-  const agentList = [
-    { name: 'Legal research', mr: 'कायदेशीर संशोधन', desc: isMr ? 'कायदेशीर मुद्दे व संभाव्य तरतुदी' : 'Issues and possible provisions', icon: Scale },
-    { name: 'Procedure review', mr: 'प्रक्रिया पुनरावलोकन', desc: isMr ? 'सुरक्षा उपाय व अपूर्ण तथ्ये' : 'Safeguards and missing facts', icon: ClipboardCheck },
-    { name: 'Case-law search', mr: 'न्यायनिर्णय शोध', desc: isMr ? 'संशोधन योजना; बनावट संदर्भ नाहीत' : 'Research plan; no fabricated citations', icon: BookOpen },
-    { name: 'Investigation checklist', mr: 'तपास यादी', desc: isMr ? 'पुराव्यावर आधारित कामाचे नियोजन' : 'Evidence-led task planning', icon: FileSearch },
-    { name: 'Drafting assistant', mr: 'मसुदा सहाय्यक', desc: isMr ? 'तटस्थ मसुदे व नमुने' : 'Neutral drafts and templates', icon: FileText },
-    { name: 'Independent reviewer', mr: 'स्वतंत्र पुनरावलोकक', desc: isMr ? 'गृहितके व पर्यायी स्पष्टीकरणे' : 'Assumptions and alternative explanations', icon: ShieldCheck }
-  ]
-  const [prompt, setPrompt] = useState('')
-  const [selected, setSelected] = useState<string[]>(['Legal research', 'Procedure review'])
-  const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [model, setModel] = useState('Checking local model…')
-  const apiBase = (import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch(apiBase + '/api/health', { signal: controller.signal })
-      .then(r => r.ok ? r.json() : Promise.reject(new Error('AI gateway unavailable')))
-      .then(d => setModel(d.model ? (isMr ? 'स्थानिक मॉडेल: ' : 'Local model: ') + d.model : (isMr ? 'स्थानिक AI गेटवे जोडलेले' : 'Local AI gateway connected')))
-      .catch(() => setModel(isMr ? 'AI गेटवे उपलब्ध नाही' : 'AI gateway not reachable'))
-    return () => controller.abort()
-  }, [apiBase])
-
-  const toggleAgent = (name: string) => setSelected(current =>
-    current.includes(name) ? current.filter(x => x !== name) : [...current, name]
-  )
-
-  const send = async (event: FormEvent) => {
-    event.preventDefault()
-    const question = prompt.trim()
-    if (!question || busy) return
-    setError('')
-    setPrompt('')
-    setMessages(current => [...current, { role: 'user', content: question }])
-    setBusy(true)
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-      const token = sessionData.session?.access_token
-      if (sessionError || !token) throw new Error('Your sign-in session is unavailable. Please sign in again.')
-      const chosen = selected.length ? selected : ['general']
-      const context = [...messages.slice(-8), { role: 'user' as const, content: question }]
-        .map(m => (m.role === 'user' ? 'User' : (m.agent || 'Assistant')) + ': ' + m.content)
-        .join('\n\n')
-      for (const agent of chosen) {
-        const response = await fetch(apiBase + '/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ prompt: context, agent }),
-        })
-        const data = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(data.error || 'AI request failed.')
-        setMessages(current => [...current, {
-          role: 'assistant',
-          agent: agent === 'general' ? 'General assistant' : agent,
-          content: data.answer
-        }])
-        if (data.model) setModel((isMr ? 'स्थानिक मॉडेल: ' : 'Local model: ') + data.model)
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'AI request failed.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="page-stack">
-      <div className="ai-intro">
-        <div className="ai-intro-icon"><Bot size={27}/></div>
-        <div>
-          <span className="eyebrow">{isMr ? 'AI एजंट केंद्र' : 'AI AGENT CENTRE'}</span>
-          <h2>{isMr ? 'खाजगी स्थानिक AI कार्यक्षेत्र' : 'Private local AI workspace'}</h2>
-          <p>{isMr ? 'Ollama द्वारे स्थानिक मॉडेल; निवडलेले एजंट प्रश्नाचे उत्तर देतील.' : 'Ask a question and run it through one or more local AI agents.'}</p>
-        </div>
-        <span className="coming-chip">{model.toLowerCase().includes('not reachable') || model.includes('उपलब्ध नाही') ? (isMr ? 'ऑफलाइन' : 'OFFLINE') : (isMr ? 'स्थानिक AI' : 'LOCAL AI')}</span>
-      </div>
-      <div className="integration-warning">
-        <Shield size={20}/>
-        <div>
-          <strong>{isMr ? 'गोपनीयता आणि मर्यादा' : 'Privacy and usage limits'}</strong>
-          <p>{isMr
-            ? 'मॉडेल या कॉन्फिगर केलेल्या सर्व्हरवर चालते. वास्तविक पोलीस माहिती वापरण्यापूर्वी अधिकृत मंजुरी घ्या. उत्तरे पडताळा.'
-            : 'Local inference avoids a hosted API token quota, but is limited by server hardware, uptime and configured request limits. Do not enter real case or personal data until your department approves this setup.'}</p>
-        </div>
-      </div>
-      <div className="ai-layout">
-        <section className="panel agent-panel">
-          <div className="panel-heading">
-            <div><h2>{isMr ? 'एजंट निवडा' : 'Choose agents'}</h2><p>{isMr ? 'निवडलेल्या प्रत्येक एजंटकडून स्वतंत्र उत्तर' : 'Each selected agent returns its own answer'}</p></div>
-            <span className="agent-count">{selected.length}/6</span>
-          </div>
-          <div className="agent-list">
-            {agentList.map(a => {
-              const Icon = a.icon
-              const checked = selected.includes(a.name)
-              return (
-                <button type="button" key={a.name} className={`agent-option ${checked ? 'checked' : ''}`} onClick={() => toggleAgent(a.name)}>
-                  <span className="agent-icon"><Icon size={17}/></span>
-                  <span className="agent-copy"><b>{isMr ? a.mr : a.name}</b><small>{a.desc}</small></span>
-                  <span className={`fake-check ${checked ? 'on' : ''}`}>{checked ? '✓' : ''}</span>
-                </button>
-              )
-            })}
-          </div>
-          <p className="field-hint"><LockKeyhole size={14}/>{isMr ? 'एजंट निवडले नसल्यास सामान्य सहाय्यक वापरला जाईल.' : 'No agent selected = general assistant. Requests are limited to 12 per user per minute by this starter gateway.'}</p>
-        </section>
-        <section className="panel ai-input-panel">
-          <div className="panel-heading"><div><h2>{isMr ? 'AI शी संवाद' : 'Chat with local AI'}</h2><p>{model}</p></div><Sparkles size={18} className="muted-icon"/></div>
-          <div aria-live="polite" style={{ minHeight: 180, maxHeight: 520, overflowY: 'auto', display: 'grid', gap: 12, padding: '8px 0 16px' }}>
-            {!messages.length && <p className="field-hint">{isMr ? 'येथे प्रश्न विचारा. उत्तरांमध्ये अचूकता गृहीत धरू नका.' : 'Start with a general question, a drafting task, or a legal research issue. Answers are not verified legal advice.'}</p>}
-            {messages.map((m, i) => (
-              <div key={i} style={{ border: '1px solid var(--line)', borderRadius: 9, padding: 12, background: m.role === 'user' ? 'var(--surface, #f7f9fc)' : 'transparent' }}>
-                <strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>{m.role === 'user' ? (isMr ? 'आपला प्रश्न' : 'You') : (m.agent || 'AI assistant')}</strong>
-                <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.6 }}>{m.content}</div>
-                {m.role === 'assistant' && <button type="button" className="text-button" onClick={() => void navigator.clipboard?.writeText(m.content)}>{isMr ? 'उत्तर कॉपी करा' : 'Copy answer'}</button>}
-              </div>
-            ))}
-            {busy && <p role="status">{isMr ? 'स्थानिक मॉडेल उत्तर तयार करत आहे…' : 'Local model is generating a response…'}</p>}
-          </div>
-          <form onSubmit={e => void send(e)}>
-            <label className="field-label" htmlFor="ai-prompt">{isMr ? 'आपला प्रश्न' : 'Your question'}</label>
-            <textarea id="ai-prompt" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder={isMr ? 'आपला प्रश्न येथे लिहा…' : 'Ask anything…'} rows={5} maxLength={12000} disabled={busy}/>
-            <div className="field-hint"><LockKeyhole size={14}/>{isMr ? 'गोपनीय माहिती टाकू नका.' : 'Do not submit classified, sensitive, or personal information without formal approval.'}</div>
-            {error && <p role="alert" className="auth-msg">{error}</p>}
-            <button className="primary-button full" type="submit" disabled={busy || !prompt.trim()}><Sparkles size={16}/>{busy ? (isMr ? 'प्रक्रिया सुरू…' : 'Working…') : (isMr ? 'AI ला विचारा' : 'Send to AI')}</button>
-          </form>
-        </section>
-      </div>
-      <p className="fine-print">{isMr ? 'AI ची उत्तरे चुकीची असू शकतात. कायदेशीर तरतुदी व न्यायनिर्णय अधिकृत अद्ययावत स्रोतांवरून तपासा. हा नमुना अधिकृत शासकीय प्रणाली नाही आणि कार्यवाहीच्या निर्णयांसाठी मंजूर नाही.' : 'AI responses can be wrong. Verify legal provisions and judgments against official current sources. This prototype is not an official government system and is not approved for operational decisions.'}</p>
-    </div>
-  )
+function TopicPdfLibrary({ isMr, isAdmin }: { isMr: boolean; isAdmin: boolean }) {
+ const [docs,setDocs]=useState<{name:string;topic:string;path:string;url:string}[]>([]),[topic,setTopic]=useState(''),[search,setSearch]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
+ const storage=()=>supabase.storage.from('station-files')
+ const load=async()=>{const {data,error}=await storage().list('topic-pdfs',{limit:200,sortBy:{column:'name',order:'desc'}});if(error){setMessage(isMr?'PDF सूची लोड झाली नाही. Storage परवानग्या तपासा.':'Could not load PDFs. Check Storage permissions.');return}const out=[];for(const f of (data||[]).filter(x=>x.id&&x.name.includes('__'))){const path='topic-pdfs/'+f.name;const {data:l}=await storage().createSignedUrl(path,3600);if(l?.signedUrl){const p=f.name.split('__');out.push({topic:(p[0]||'Other').replace(/-/g,' '),name:p.slice(2).join('__')||f.name,path,url:l.signedUrl})}}setDocs(out)}
+ useEffect(()=>{void load()},[])
+ const upload=async(el:HTMLInputElement)=>{const f=el.files?.[0];el.value='';if(!f)return;const t=topic.trim().replace(/[^\p{L}\p{N} -]+/gu,'').replace(/\s+/g,' ').slice(0,80);if(!t){setMessage(isMr?'विषयाचे नाव लिहा.':'Enter a topic first.');return}if(!f.name.toLowerCase().endsWith('.pdf')||(f.type&&f.type!=='application/pdf')){setMessage(isMr?'फक्त PDF फाइल स्वीकारली जाते.':'PDF files only.');return}if(f.size>20*1024*1024){setMessage(isMr?'फाइल कमाल 20 MB असावी.':'File must be 20 MB or smaller.');return}setBusy(true);const name=f.name.replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-120);const {error}=await storage().upload('topic-pdfs/'+t.toLowerCase().replace(/\s+/g,'-')+'__'+Date.now()+'__'+name,f,{contentType:'application/pdf',upsert:false});setBusy(false);if(error){setMessage(isMr?'अपलोड अयशस्वी. Storage परवानग्या तपासा.':'Upload failed. Check Storage policies.');return}setMessage(isMr?'PDF अपलोड झाला.':'PDF uploaded.');setTopic('');await load()}
+ const visible=docs.filter(d=>(d.topic+' '+d.name).toLowerCase().includes(search.toLowerCase()))
+ return <div className="page-stack"><div className="integration-warning"><FileText size={20}/><div><strong>{isMr?'विषयानुसार PDF ज्ञानसंग्रह':'Topic-based PDF knowledge library'}</strong><p>{isMr?'Indus Knowledge च्या संदर्भाप्रमाणे विषयवार दस्तऐवज संग्रह. AI चॅट नाही.':'Inspired by Indus Knowledge: a searchable PDF library, not an AI chat.'}</p></div></div>
+ {isAdmin&&<section className="panel" style={{padding:18}}><h2>{isMr?'विषयासाठी PDF अपलोड करा':'Upload a topic PDF'}</h2><label className="field-label" htmlFor="topic-name">{isMr?'विषयाचे नाव':'Topic name'}</label><input id="topic-name" value={topic} onChange={e=>setTopic(e.target.value)} maxLength={80} placeholder={isMr?'कायदे, परिपत्रके, प्रशिक्षण…':'Laws, circulars, training…'}/><div style={{marginTop:12}}><label className="field-label" htmlFor="topic-file">{isMr?'PDF फाइल':'PDF file'}</label><input id="topic-file" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>void upload(e.target)}/></div><p className="fine-print">{isMr?'फक्त PDF • कमाल 20 MB.':'PDF only • maximum 20 MB.'}</p>{message&&<p role="status">{message}</p>}</section>}
+ {!isAdmin&&message&&<p role="status">{message}</p>}
+ <section className="panel" style={{padding:18}}><div className="panel-heading"><div><h2>{isMr?'विषय आणि दस्तऐवज':'Topics and documents'}</h2><p>{visible.length} {isMr?'दस्तऐवज':'documents'}</p></div><button className="outline-button" onClick={()=>void load()}>{isMr?'रीफ्रेश':'Refresh'}</button></div><input aria-label={isMr?'विषय शोधा':'Search topics'} value={search} onChange={e=>setSearch(e.target.value)} placeholder={isMr?'विषय किंवा फाइल शोधा…':'Search topics or filenames…'}/>{!visible.length?<p style={{padding:24}}>{isMr?'अद्याप PDF नाहीत. प्रशासकाने PDF अपलोड करावा.':'No PDFs yet. An administrator can upload one.'}</p>:<div className="activity-list">{visible.map(d=><div className="activity-row" key={d.path}><div className="activity-icon"><FileText size={17}/></div><div className="activity-main"><strong>{d.name}</strong><span>{isMr?'विषय':'Topic'}: {d.topic}</span></div><a className="text-button" href={d.url} target="_blank" rel="noreferrer">{isMr?'PDF उघडा':'Open PDF'} <ExternalLink size={13}/></a></div>)}</div>}<p className="fine-print">{isMr?'दुवे 1 तासाने कालबाह्य होतात. Storage policies योग्य असणे आवश्यक आहे.':'Links expire after one hour. Storage policies must be configured.'}</p></section></div>
 }
-
 
 type LeaveRequest = { id: string; user_id: string; leave_type: string; start_date: string; end_date: string; reason: string; status: string; reviewer_note: string | null; created_at: string }
 type WorkTask = { id: string; title: string; description: string; due_date: string | null; priority: string; status: string; created_by: string; assigned_to: string | null; station: string | null; created_at: string }
@@ -769,7 +640,7 @@ function SecurityPage({ isMr }: { isMr: boolean }) {
     { title: isMr ? 'Supabase Row Level Security (RLS)' : 'Supabase Row Level Security (RLS)', detail: isMr ? 'profiles, station_records, आणि Storage बकेटच्या SELECT/INSERT/UPDATE/DELETE धोरणांची प्रत्यक्ष तपासणी करा.' : 'Inspect actual SELECT/INSERT/UPDATE/DELETE policies for profiles, station_records, and the Storage bucket.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
     { title: isMr ? 'भूमिका व खाते मंजुरी' : 'Role and account approval', detail: isMr ? 'फक्त मंजूर admin ने इतर खाते मंजूर करावे किंवा भूमिका बदलावी. स्वतःला admin बनवण्याचा प्रयत्न रोखला जातो याची चाचणी करा.' : 'Only an approved admin should approve accounts or change roles. Test that self-approval and self-promotion are denied.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
     { title: isMr ? 'दस्तऐवज स्टोरेज' : 'Document storage', detail: isMr ? 'station-files बकेट खाजगी ठेवा; signed URL कालमर्यादा, upload path आणि delete धोरण तपासा.' : 'Keep station-files private; review signed URL expiry, upload paths, and delete policies.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
-    { title: isMr ? 'AI गोपनीयता' : 'AI privacy', detail: isMr ? 'मंजुरी मिळेपर्यंत वास्तविक प्रकरण, पुरावे, नागरिक किंवा कर्मचारी माहिती AI मध्ये टाकू नका.' : 'Do not enter real case, evidence, citizen, or personnel data into AI until the environment is approved.', status: isMr ? 'वापर मर्यादित' : 'Use restricted' },
+    { title: isMr ? 'PDF दस्तऐवज प्रवेश' : 'PDF document access', detail: isMr ? 'मंजुरी मिळेपर्यंत वास्तविक प्रकरण, पुरावे, नागरिक किंवा कर्मचारी माहिती AI मध्ये टाकू नका.' : 'Do not enter real case, evidence, citizen, or personnel data into AI until the environment is approved.', status: isMr ? 'वापर मर्यादित' : 'Use restricted' },
     { title: isMr ? 'बॅकअप व पुनर्संचयित चाचणी' : 'Backup and restore test', detail: isMr ? 'डेटाबेस बॅकअप, पुनर्संचयित प्रक्रिया आणि घटना प्रतिसादाची नोंद तपासा.' : 'Verify database backups, restore procedures, and incident response documentation.', status: isMr ? 'तपासणी आवश्यक' : 'Review required' },
   ]
   return <div className="page-stack">
