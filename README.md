@@ -114,7 +114,7 @@ Because the Vite `base` is set to `./`, this build is intended to work from a pr
 - Real login, password reset, MFA, session security, and role enforcement.
 - Database, server API, secure file storage, backups, or offline sync.
 - Complete legal corpus, official judgment ingestion, citation validation, or legal RAG.
-- Department-approved deployment and security review for the local AI gateway; see `api/README.md`.
+- Apply and test the topic PDF Storage migration before uploading any documents.
 - CCTNS/ICJS or any police/government system integration.
 - Digital signatures, official register workflows, or production audit logs.
 - Security review, departmental approval, penetration testing, and production readiness.
@@ -124,7 +124,7 @@ Because the Vite `base` is set to `./`, this build is intended to work from a pr
 1. Confirm workflow requirements with authorised Maharashtra Police stakeholders.
 2. Build a separate backend with server-side authentication, least-privilege roles, encrypted storage, audit logging, backup/restore, and retention controls.
 3. Create a versioned legal corpus from official sources with source citations and update monitoring.
-4. Add AI only behind a controlled server-side gateway; never put API keys in browser code or `VITE_*` variables.
+4. Expand the topic-based document library only after access policies and audit requirements are approved.
 5. Implement government connectors only after written approval and official interface documentation.
 6. Conduct privacy, security, legal, accessibility, and operational acceptance testing before any real-world deployment.
 
