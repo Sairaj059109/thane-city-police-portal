@@ -489,10 +489,10 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
 
 function Dashboard({ t, isMr, modules, go }: any) {
   const stats = [
-    { label: t.pending, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: MessageSquareText, color: 'blue', trend: 'up' },
-    { label: t.active, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
-    { label: t.deadlines, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: CalendarClock, color: 'amber', trend: 'down' },
-    { label: t.staff, value: '—', delta: isMr ? 'कर्मचारी आकडे जोडलेले नाहीत' : 'Staff metrics not connected', icon: Users, color: 'green', trend: 'up' }
+    { label: t.pending, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: MessageSquareText, color: 'blue', trend: 'up' },
+    { label: t.active, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
+    { label: t.deadlines, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: CalendarClock, color: 'amber', trend: 'down' },
+    { label: t.staff, value: 'N/A', delta: isMr ? 'कर्मचारी आकडे जोडलेले नाहीत' : 'Staff data not connected', icon: Users, color: 'green', trend: 'up' }
   ]
   return (
     <>
@@ -519,7 +519,7 @@ function Dashboard({ t, isMr, modules, go }: any) {
             <span><i className="legend-violet"/> {isMr ? 'निकाली' : 'Resolved'}</span>
           </div>
           <div className="bar-chart" aria-label="Workload bar chart">
-            <div style={{ padding: '32px 8px', textAlign: 'center', color: 'var(--muted)' }}>{isMr ? 'पडताळलेला डेटा उपलब्ध नाही' : 'No verified activity data available'}</div>
+            <div className="dashboard-empty"><div className="dashboard-empty-icon"><Activity size={21}/></div><strong>{isMr ? 'अद्याप कामकाजाचा डेटा नाही' : 'No activity data yet'}</strong><span>{isMr ? 'नोंदी जोडल्यावर सात दिवसांचा आढावा येथे दिसेल.' : 'The 7-day chart will appear when verified activity records are connected.'}</span></div>
           </div>
           <div className="chart-note"><Activity size={14}/>{isMr ? 'या चार्टसाठी पडताळलेला कामकाज डेटा अद्याप जोडलेला नाही. त्यामुळे नमुना आकडे दाखवले जात नाहीत.' : 'Verified activity data is not connected to this chart yet. No sample figures are shown.'}</div>
         </section>
@@ -529,7 +529,7 @@ function Dashboard({ t, isMr, modules, go }: any) {
             <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="donut-wrap">
-            <div className="donut"><div><strong>—</strong><span>{isMr ? 'डेटा नाही' : 'no data'}</span></div></div>
+            <div className="donut donut-empty"><div><strong>0</strong><span>{isMr ? 'नोंदी नाहीत' : 'no records'}</span></div></div>
             <div className="status-legend">
               <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>—</b></div>
               <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>—</b></div>
