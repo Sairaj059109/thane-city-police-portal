@@ -29,7 +29,7 @@ The migration does **not** grant anyone admin status, approve accounts, change e
 
 ## Free hosting
 
-GitHub Pages can host the static UI at no charge. Supabase usage and any AI gateway are separate services and may have free-tier limits. The AI module is not guaranteed to be online just because the UI builds.
+GitHub Pages can host the static UI at no charge. Supabase Storage availability and free-tier limits may change. A successful UI build does not verify Storage access policies.
 
 
 ## Topic PDF Library
