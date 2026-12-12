@@ -17,8 +17,6 @@
 
 Use synthetic names and records only. For each test, sign in as an approved officer, an unapproved account, and an approved administrator. Verify denied actions through the database/API—not only by hiding buttons in the UI.
 
-## Hosting and AI
+## Hosting and document access
+GitHub Pages hosts only the static frontend. Topic PDFs are stored in Supabase Storage; apply and test the topic PDF migration, confirm the bucket is private, and verify approved-user read and admin-only upload/update/delete permissions.
 
-GitHub Pages is static hosting and does not run a persistent Node server or Ollama model. The frontend can be hosted free; a separate backend is needed for AI, and free-tier availability, limits, and uptime are not guaranteed. Do not expose a local development gateway publicly without an approved secure deployment.
-
-The checklist is not evidence that any item has passed. Record test results and approval separately before operational use.
