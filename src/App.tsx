@@ -89,13 +89,13 @@ const copy = {
 }
 
 const laws = [
-  { title: 'Bharatiya Nyaya Sanhita, 2023 (BNS)', mr: 'भारतीय न्याय संहिता, २०२३', category: 'Central Act', description: 'Substantive criminal law. Search the official text and verify exact sections and amendments before use.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS)', mr: 'भारतीय नागरिक सुरक्षा संहिता, २०२३', category: 'Procedure', description: 'Criminal procedure framework. Confirm provisions, commencement and applicable rules.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Bharatiya Sakshya Adhiniyam, 2023 (BSA)', mr: 'भारतीय साक्ष्य अधिनियम, २०२३', category: 'Evidence', description: 'Evidence law framework including electronic records. Verify current statutory text.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Information Technology Act, 2000', mr: 'माहिती तंत्रज्ञान अधिनियम, २०००', category: 'Special Act', description: 'Electronic and cyber provisions; verify applicability against incident facts.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Protection of Children from Sexual Offences Act, 2012', mr: 'बालकांचे लैंगिक अपराधांपासून संरक्षण अधिनियम, २०१२', category: 'Special Act', description: 'Special legislation with mandatory protections and procedures. Consult official text.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Narcotic Drugs and Psychotropic Substances Act, 1985', mr: 'अमली पदार्थ व मनःप्रभावी पदार्थ अधिनियम, १९८५', category: 'Special Act', description: 'Special law with specific search, seizure and procedural requirements.', source: 'https://www.indiacode.nic.in/' },
-  { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', source: 'https://www.mahapolice.gov.in/' }
+  { title: 'Bharatiya Nyaya Sanhita, 2023 (BNS)', mr: 'भारतीय न्याय संहिता, २०२३', category: 'Central Act', description: 'Substantive criminal law. Search the official text and verify exact sections and amendments before use.', pdf: 'Bharatiya Nyaya Sanhita, 2023 (BNS).pdf' },
+  { title: 'Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS)', mr: 'भारतीय नागरिक सुरक्षा संहिता, २०२३', category: 'Procedure', description: 'Criminal procedure framework. Confirm provisions, commencement and applicable rules.', pdf: 'Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS).pdf' },
+  { title: 'Bharatiya Sakshya Adhiniyam, 2023 (BSA)', mr: 'भारतीय साक्ष्य अधिनियम, २०२३', category: 'Evidence', description: 'Evidence law framework including electronic records. Verify current statutory text.', pdf: 'Bharatiya Sakshya Adhiniyam, 2023 (BSA).pdf' },
+  { title: 'Information Technology Act, 2000', mr: 'माहिती तंत्रज्ञान अधिनियम, २०००', category: 'Special Act', description: 'Electronic and cyber provisions; verify applicability against incident facts.', pdf: 'Information Technology Act, 2000.pdf' },
+  { title: 'Protection of Children from Sexual Offences Act, 2012', mr: 'बालकांचे लैंगिक अपराधांपासून संरक्षण अधिनियम, २०१२', category: 'Special Act', description: 'Special legislation with mandatory protections and procedures. Consult official text.', pdf: 'Protection of Children from Sexual Offences AcT.pdf' },
+  { title: 'Narcotic Drugs and Psychotropic Substances Act, 1985', mr: 'अमली पदार्थ व मनःप्रभावी पदार्थ अधिनियम, १९८५', category: 'Special Act', description: 'Special law with specific search, seizure and procedural requirements.', pdf: 'Narcotic Drugs and Psychotropic Substances AcT.pdf' },
+  { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', pdf: 'Maharashtra Police Act, 1951.pdf' }
 ]
 
 type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null }
@@ -607,7 +607,7 @@ function LawPage({ isMr, query, setQuery, records }: any) {
             <h3>{isMr ? l.mr : l.title}</h3>
             {isMr && <p className="law-subtitle">{l.title}</p>}
             <p>{l.description}</p>
-            <a href={l.source} target="_blank" rel="noreferrer" className="source-link">{isMr ? 'अधिकृत स्रोत उघडा' : 'Open official source'} <ExternalLink size={14}/></a>
+            <a href={`./laws/${encodeURIComponent(l.pdf)}`} target="_blank" rel="noreferrer" className="source-link">{isMr ? 'PDF मध्ये कायदा पहा' : 'View law in PDF'} <ExternalLink size={14}/></a>
           </article>
         ))}
       </div>
