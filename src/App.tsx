@@ -13,7 +13,7 @@ type Lang = 'en' | 'mr'
 type PageKey =
   | 'dashboard' | 'complaints' | 'law' | 'ai' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
-  | 'documents' | 'integrations' | 'admin'
+  | 'documents' | 'leave' | 'tasks' | 'integrations' | 'admin'
 type IconType = typeof Home
 
 const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string }[] = [
@@ -27,6 +27,8 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'law', icon: Scale, en: 'Law & case-law library', mr: 'कायदे व न्यायनिर्णय', group: 'INTELLIGENCE' },
   { key: 'ai', icon: Bot, en: 'AI Agent Centre', mr: 'AI एजंट केंद्र', group: 'INTELLIGENCE' },
   { key: 'documents', icon: FolderLock, en: 'Document vault', mr: 'दस्तऐवज संग्रह', group: 'ADMINISTRATION' },
+  { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
+  { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
   { key: 'integrations', icon: Plug, en: 'Integration hub', mr: 'एकत्रीकरण केंद्र', group: 'ADMINISTRATION' },
   { key: 'admin', icon: Settings, en: 'Admin & audit', mr: 'प्रशासन व ऑडिट', group: 'ADMINISTRATION' }
 ]
@@ -349,6 +351,8 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
     { key: 'personnel' as PageKey, icon: Users, title: isMr ? 'कर्मचारी व ड्युटी' : 'Personnel & duty', desc: isMr ? 'ड्युटी रोस्टर आणि रजा कार्यप्रवाह' : 'Duty roster and leave workflow', count: '05' },
     { key: 'courts' as PageKey, icon: Gavel, title: isMr ? 'न्यायालय व अनुपालन' : 'Courts & compliance', desc: isMr ? 'तारखा आणि प्रलंबित बाबी' : 'Dates and pending items', count: '04' },
     { key: 'documents' as PageKey, icon: FolderLock, title: isMr ? 'दस्तऐवज संग्रह' : 'Document vault', desc: isMr ? 'दस्तऐवज टेम्पलेट व प्रवेश नियंत्रण' : 'Document templates and access control', count: '06' },
+    { key: 'leave' as PageKey, icon: CalendarClock, title: isMr ? 'रजा व्यवस्थापन' : 'Leave management', desc: isMr ? 'रजेचे अर्ज व मंजुरी स्थिती' : 'Leave requests and approval status', count: '—' },
+    { key: 'tasks' as PageKey, icon: ListChecks, title: isMr ? 'कामे व मुदती' : 'Tasks & deadlines', desc: isMr ? 'कामांची जबाबदारी व प्रगती' : 'Assignments, due dates and progress', count: '—' },
     { key: 'integrations' as PageKey, icon: Plug, title: isMr ? 'एकत्रीकरण केंद्र' : 'Integration hub', desc: isMr ? 'अधिकृत पोर्टल जोडणी' : 'Official portal connectors', count: '04' },
     { key: 'admin' as PageKey, icon: Settings, title: isMr ? 'प्रशासन व ऑडिट' : 'Admin & audit', desc: isMr ? 'अधिकारी मंजुरी, भूमिका व नियंत्रण' : 'Officer approvals, roles and controls', count: '03' },
     { key: 'personnel' as PageKey, icon: CalendarClock, title: isMr ? 'ड्युटी नियोजन' : 'Duty planning', desc: isMr ? 'शिफ्ट व ड्युटी नेमणुका' : 'Shift and duty assignments', count: '05' }
@@ -467,18 +471,9 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'ai' && <AiPage isMr={isMr} />}
-          {page === 'documents' && <FileVault section="documents" isMr={isMr} />}
-          {page === 'documents' && (
-            <GenericPage
-              isMr={isMr}
-              icon={FolderLock}
-              title={isMr ? 'दस्तऐवज संग्रह' : 'Document vault'}
-              intro={isMr ? 'दस्तऐवज व नमुने तपासणी.' : 'Document templates and verification checklist.'}
-              rows={isMr
-                ? ['तक्रार प्राप्ती नमुना', 'तपास कामांची यादी', 'ड्युटी रोस्टर नमुना', 'न्यायालयीन अनुपालन पत्रक', 'स्टेशन आदेश नमुना', 'दस्तऐवज प्रवेश नोंद']
-                : ['Complaint acknowledgment template', 'Investigation task checklist', 'Duty roster template', 'Court compliance sheet', 'Station order template', 'Document access log']}
-            />
-          )}
+          {page === 'documents' && <DocumentsPage isMr={isMr} />}
+          {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
+          {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
           {page === 'integrations' && <IntegrationsPage isMr={isMr} />}
           {page === 'admin' && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
 
@@ -760,6 +755,130 @@ function AiPage({ isMr }: { isMr: boolean }) {
       <p className="fine-print">{isMr ? 'AI ची उत्तरे चुकीची असू शकतात. कायदेशीर तरतुदी व न्यायनिर्णय अधिकृत अद्ययावत स्रोतांवरून तपासा. हा नमुना अधिकृत शासकीय प्रणाली नाही आणि कार्यवाहीच्या निर्णयांसाठी मंजूर नाही.' : 'AI responses can be wrong. Verify legal provisions and judgments against official current sources. This prototype is not an official government system and is not approved for operational decisions.'}</p>
     </div>
   )
+}
+
+
+type LeaveRequest = { id: string; user_id: string; leave_type: string; start_date: string; end_date: string; reason: string; status: string; reviewer_note: string | null; created_at: string }
+type WorkTask = { id: string; title: string; description: string; due_date: string | null; priority: string; status: string; created_by: string; assigned_to: string | null; station: string | null; created_at: string }
+
+function DocumentsPage({ isMr }: { isMr: boolean }) {
+  return <div className="page-stack">
+    <div className="integration-warning"><ShieldCheck size={20}/><div><strong>{isMr ? 'दस्तऐवज प्रवेश सुरक्षितता' : 'Document access safety'}</strong><p>{isMr ? 'फाइल अपलोड करण्यापूर्वी Supabase Storage मधील station-files बकेटच्या प्रवेश धोरणांची पडताळणी करा. सार्वजनिक किंवा गोपनीय अधिकृत नोंदी येथे अपलोड करू नका.' : 'Before uploading, verify the station-files bucket access policies in Supabase Storage. Do not upload public, confidential, or operational police records until access has been approved.'}</p></div></div>
+    <FileVault section="documents" isMr={isMr} />
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>{isMr ? 'दस्तऐवज व्यवस्थापन स्थिती' : 'Document workflow status'}</h2>
+      <p>{isMr ? 'फाइल यादी व अपलोड सुविधा कॉन्फिगर केलेल्या Supabase Storage बकेटवर अवलंबून आहे. प्रवेश नोंदवही आणि दस्तऐवज वर्गीकरणासाठी स्वतंत्र मंजूर धोरण आवश्यक आहे.' : 'The file list and upload depend on a configured Supabase Storage bucket. An approved policy is required for document classification and access auditing.'}</p>
+    </section>
+  </div>
+}
+
+function LeaveManager({ profile, isMr }: { profile: OfficerProfile; isMr: boolean }) {
+  const [items, setItems] = useState<LeaveRequest[]>([])
+  const [leaveType, setLeaveType] = useState('Casual leave')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [reason, setReason] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const isAdmin = profile.role === 'admin'
+  const load = async () => {
+    const { data, error } = await supabase.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(200)
+    if (error) setMessage(isMr ? 'रजा डेटाबेस उपलब्ध नाही. migration व RLS धोरणे लागू आहेत का ते तपासा.' : 'Leave database is not available. Check whether the migration and RLS policies have been applied.')
+    else setItems((data ?? []) as LeaveRequest[])
+  }
+  useEffect(() => { void load() }, [])
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (end < start) return setMessage(isMr ? 'शेवटची तारीख सुरुवातीच्या तारखेपूर्वी असू शकत नाही.' : 'End date cannot be before start date.')
+    setBusy(true)
+    const { error } = await supabase.from('leave_requests').insert({ user_id: profile.id, leave_type: leaveType, start_date: start, end_date: end, reason: reason.trim() })
+    setBusy(false)
+    if (error) return setMessage(isMr ? 'अर्ज जतन झाला नाही. डेटाबेस स्थलांतर व परवानग्या तपासा.' : 'Request was not saved. Check database migration and permissions.')
+    setMessage(isMr ? 'रजेचा अर्ज सादर झाला.' : 'Leave request submitted.')
+    setStart(''); setEnd(''); setReason('')
+    await load()
+  }
+  const decide = async (id: string, status: string) => {
+    const { error } = await supabase.from('leave_requests').update({ status, reviewer_id: profile.id }).eq('id', id)
+    setMessage(error ? (isMr ? 'स्थिती बदलता आली नाही. प्रशासक परवानग्या तपासा.' : 'Could not update status. Check admin permissions.') : (isMr ? 'रजा स्थिती अद्ययावत केली.' : 'Leave status updated.'))
+    if (!error) await load()
+  }
+  return <div className="page-stack">
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>{isMr ? 'रजेचा नवीन अर्ज' : 'New leave request'}</h2>
+      <p>{isMr ? 'हा अर्ज डेटाबेस स्थलांतर लागू झाल्यावरच जतन होईल.' : 'Requests are saved only after the database migration is applied.'}</p>
+      <form onSubmit={e => void submit(e)}>
+        <label>{isMr ? 'रजेचा प्रकार' : 'Leave type'}<select required value={leaveType} onChange={e => setLeaveType(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }}><option>Casual leave</option><option>Earned leave</option><option>Medical leave</option><option>Other</option></select></label>
+        <div className="content-grid"><label>{isMr ? 'पासून' : 'Start date'}<input required type="date" value={start} onChange={e => setStart(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label><label>{isMr ? 'पर्यंत' : 'End date'}<input required type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label></div>
+        <label>{isMr ? 'कारण (संवेदनशील वैयक्तिक माहिती लिहू नका)' : 'Reason (do not include sensitive personal information)'}<textarea required maxLength={1000} rows={3} value={reason} onChange={e => setReason(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label>
+        <button className="primary-button" disabled={busy}>{busy ? (isMr ? 'सादर होत आहे…' : 'Submitting…') : (isMr ? 'अर्ज सादर करा' : 'Submit request')}</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+    </section>
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>{isMr ? 'रजा अर्ज' : 'Leave requests'}</h2>
+      {!items.length && <p>{isMr ? 'दाखवण्यासाठी रजा अर्ज नाहीत.' : 'No leave requests to display.'}</p>}
+      {items.map(item => <div key={item.id} style={{ borderTop:'1px solid var(--line)', padding:'12px 0' }}>
+        <strong>{item.leave_type} · {item.start_date} – {item.end_date}</strong>
+        <p>{item.reason}</p><small>{isMr ? 'स्थिती' : 'Status'}: {item.status}</small>
+        {isAdmin && item.status === 'Pending' && <div style={{ display:'flex', gap:8, marginTop:8 }}><button className="outline-button small" onClick={() => void decide(item.id, 'Approved')}>{isMr ? 'मंजूर' : 'Approve'}</button><button className="outline-button small" onClick={() => void decide(item.id, 'Rejected')}>{isMr ? 'नामंजूर' : 'Reject'}</button></div>}
+        {item.reviewer_note && <p>{item.reviewer_note}</p>}
+      </div>)}
+    </section>
+  </div>
+}
+
+function TaskManager({ profile, isMr }: { profile: OfficerProfile; isMr: boolean }) {
+  const [items, setItems] = useState<WorkTask[]>([])
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [dueDate, setDueDate] = useState('')
+  const [priority, setPriority] = useState('Normal')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const load = async () => {
+    const { data, error } = await supabase.from('work_tasks').select('*').order('created_at', { ascending: false }).limit(200)
+    if (error) setMessage(isMr ? 'कामांचा डेटाबेस उपलब्ध नाही. migration व RLS धोरणे लागू आहेत का ते तपासा.' : 'Task database is not available. Check whether the migration and RLS policies have been applied.')
+    else setItems((data ?? []) as WorkTask[])
+  }
+  useEffect(() => { void load() }, [])
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const { error } = await supabase.from('work_tasks').insert({ title: title.trim(), description: description.trim(), due_date: dueDate || null, priority, created_by: profile.id, station: profile.police_station })
+    setBusy(false)
+    if (error) return setMessage(isMr ? 'काम जतन झाले नाही. डेटाबेस स्थलांतर व परवानग्या तपासा.' : 'Task was not saved. Check database migration and permissions.')
+    setMessage(isMr ? 'काम तयार केले.' : 'Task created.')
+    setTitle(''); setDescription(''); setDueDate(''); setPriority('Normal')
+    await load()
+  }
+  const updateStatus = async (id: string, status: string) => {
+    const { error } = await supabase.from('work_tasks').update({ status }).eq('id', id)
+    setMessage(error ? (isMr ? 'स्थिती बदलता आली नाही.' : 'Could not update status.') : (isMr ? 'कामाची स्थिती अद्ययावत केली.' : 'Task status updated.'))
+    if (!error) await load()
+  }
+  return <div className="page-stack">
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>{isMr ? 'नवीन काम' : 'Create task'}</h2>
+      <form onSubmit={e => void submit(e)}>
+        <label>{isMr ? 'कामाचे शीर्षक' : 'Task title'}<input required maxLength={160} value={title} onChange={e => setTitle(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label>
+        <label>{isMr ? 'तपशील' : 'Description'}<textarea rows={3} maxLength={2000} value={description} onChange={e => setDescription(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label>
+        <div className="content-grid"><label>{isMr ? 'अंतिम तारीख' : 'Due date'}<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }} /></label><label>{isMr ? 'प्राधान्य' : 'Priority'}<select value={priority} onChange={e => setPriority(e.target.value)} style={{ display:'block', width:'100%', margin:'4px 0 12px', padding:10, border:'1px solid var(--line)', borderRadius:7 }}><option>Low</option><option>Normal</option><option>High</option></select></label></div>
+        <button className="primary-button" disabled={busy}>{busy ? (isMr ? 'जतन होत आहे…' : 'Saving…') : (isMr ? 'काम जतन करा' : 'Save task')}</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+    </section>
+    <section className="panel" style={{ padding: 18 }}>
+      <h2>{isMr ? 'कामांची यादी' : 'Task list'}</h2>
+      {!items.length && <p>{isMr ? 'दाखवण्यासाठी कामे नाहीत.' : 'No tasks to display.'}</p>}
+      {items.map(item => <div key={item.id} style={{ borderTop:'1px solid var(--line)', padding:'12px 0' }}>
+        <strong>{item.title}</strong> <span className="demo-chip">{item.priority}</span>
+        {item.due_date && <p>{isMr ? 'अंतिम तारीख' : 'Due'}: {item.due_date}</p>}
+        {item.description && <p>{item.description}</p>}
+        <label>{isMr ? 'स्थिती' : 'Status'} <select value={item.status} onChange={e => void updateStatus(item.id, e.target.value)} style={{ marginLeft:8, padding:6 }}><option>Open</option><option>In progress</option><option>Completed</option><option>Cancelled</option></select></label>
+      </div>)}
+    </section>
+  </div>
 }
 
 function GenericPage({ isMr, icon: Icon, title, intro, rows }: any) {
