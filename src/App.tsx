@@ -562,6 +562,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
               t={t}
               isMr={isMr}
               modules={moduleCards.filter(m => isAdmin || m.key !== 'admin')}
+              station={profile.police_station}
               go={go}
             />
           )}
@@ -585,77 +586,127 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   )
 }
 
-function Dashboard({ t, isMr, modules, go }: any) {
+function Dashboard({ t, isMr, modules, station, go }: any) {
+  const [records, setRecords] = useState<Entry[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      const { data, error } = await supabase.from('station_records')
+        .select('id,entry_type,title,details,status,created_at,station')
+        .eq('station', station)
+        .order('created_at', { ascending: false })
+        .limit(1000)
+      if (!alive) return
+      if (error) setLoadError(error.message)
+      else { setRecords((data ?? []) as Entry[]); setLoadError('') }
+      setLoading(false)
+    }
+    void load()
+    const channel = supabase.channel('overview-station-records')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, () => { void load() })
+      .subscribe()
+    return () => { alive = false; void supabase.removeChannel(channel) }
+  }, [station])
+
+  const countStatus = (status: string) => records.filter(r => (r.status || 'Received').toLowerCase() === status.toLowerCase()).length
+  const received = countStatus('Received')
+  const inquiry = countStatus('Under inquiry')
+  const investigation = countStatus('Investigation')
+  const closed = countStatus('Closed')
+  const total = records.length
+  const statusColors = ['#4a8eea', '#9d91ef', '#edbd60', '#50b88d']
+  const segments = [received, inquiry, investigation, closed]
+  const sum = segments.reduce((a, b) => a + b, 0)
+  let angle = 0
+  const gradient = sum ? segments.map((n, i) => {
+    const from = angle
+    angle += (n / sum) * 360
+    return `${statusColors[i]} ${from}deg ${angle}deg`
+  }).join(', ') : '#e5e7eb 0deg 360deg'
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date()
+    date.setHours(0, 0, 0, 0)
+    date.setDate(date.getDate() - (6 - i))
+    return date
+  })
+  const daily = days.map(date => {
+    const next = new Date(date); next.setDate(next.getDate() + 1)
+    const inDay = records.filter(r => { const d = new Date(r.created_at); return d >= date && d < next })
+    return { label: date.toLocaleDateString(isMr ? 'mr-IN' : 'en-IN', { weekday: 'short' }), received: inDay.length, closed: inDay.filter(r => (r.status || '').toLowerCase() === 'closed').length }
+  })
+  const maxDaily = Math.max(1, ...daily.flatMap(d => [d.received, d.closed]))
   const stats = [
-    { label: t.pending, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: MessageSquareText, color: 'blue', trend: 'up' },
-    { label: t.active, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
-    { label: t.deadlines, value: 'N/A', delta: isMr ? 'डेटा जोडलेला नाही' : 'Data not connected', icon: CalendarClock, color: 'amber', trend: 'down' },
-    { label: t.staff, value: 'N/A', delta: isMr ? 'कर्मचारी आकडे जोडलेले नाहीत' : 'Staff data not connected', icon: Users, color: 'green', trend: 'up' }
+    { label: isMr ? 'प्राप्त' : 'Received', value: received, icon: MessageSquareText, color: 'blue' },
+    { label: isMr ? 'चौकशी सुरू' : 'Under inquiry', value: inquiry, icon: Search, color: 'violet' },
+    { label: isMr ? 'तपास सुरू' : 'Investigation', value: investigation, icon: BriefcaseBusiness, color: 'amber' },
+    { label: isMr ? 'निकाली / बंद' : 'Closed', value: closed, icon: CheckCircle2, color: 'green' }
   ]
   return (
     <>
       <div className="stats-grid">
         {stats.map((s: any) => {
           const Icon = s.icon
-          return (
-            <div className="stat-card" key={s.label}>
-              <div className="stat-top"><span>{s.label}</span><div className={`stat-icon ${s.color}`}><Icon size={18}/></div></div>
-              <div className="stat-value">{s.value}</div>
-              <div className="stat-bottom"><span className="muted-dot"/>{s.delta}<span className="trend">{s.trend === 'up' ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>}</span></div>
-            </div>
-          )
+          return <div className="stat-card" key={s.label}>
+            <div className="stat-top"><span>{s.label}</span><div className={`stat-icon ${s.color}`}><Icon size={18}/></div></div>
+            <div className="stat-value">{loading ? '…' : s.value}</div>
+            <div className="stat-bottom"><span className="muted-dot"/>{isMr ? 'या पोलीस ठाण्याच्या नोंदी' : 'Records for this station'}</div>
+          </div>
         })}
       </div>
       <div className="dashboard-grid">
         <section className="panel workload-panel">
           <div className="panel-heading">
-            <div><h2>{t.workload}</h2><p>{isMr ? 'सात दिवसांचा आढावा' : '7-day activity overview'}</p></div>
-            <span className="period-chip">7 {isMr ? 'दिवस' : 'days'} <ChevronDown size={13}/></span>
+            <div><h2>{t.workload}</h2><p>{isMr ? 'मागील ७ दिवस • प्राप्त विरुद्ध बंद' : 'Last 7 days • received vs closed'}</p></div>
+            <span className="period-chip">{isMr ? '७ दिवस' : '7 days'} <ChevronDown size={13}/></span>
           </div>
           <div className="chart-legend">
-            <span><i className="legend-blue"/> {isMr ? 'प्राप्त' : 'Received'}</span>
-            <span><i className="legend-violet"/> {isMr ? 'निकाली' : 'Resolved'}</span>
+            <span><i className="legend-blue"/> {isMr ? 'प्राप्त नोंदी' : 'Records received'}</span>
+            <span><i className="legend-violet"/> {isMr ? 'बंद नोंदी' : 'Records closed'}</span>
           </div>
-          <div className="bar-chart" aria-label="Workload bar chart">
-            <div className="dashboard-empty"><div className="dashboard-empty-icon"><Activity size={21}/></div><strong>{isMr ? 'अद्याप कामकाजाचा डेटा नाही' : 'No activity data yet'}</strong><span>{isMr ? 'नोंदी जोडल्यावर सात दिवसांचा आढावा येथे दिसेल.' : 'The 7-day chart will appear when verified activity records are connected.'}</span></div>
+          <div className="bar-chart" aria-label="Last seven days activity chart">
+            {daily.map(d => <div className="bar-column" key={d.label}>
+              <div className="bar-pair">
+                <span className="bar received" title={`Received: ${d.received}`} style={{ height: `${Math.max(d.received ? 5 : 0, d.received / maxDaily * 100)}%` }}/>
+                <span className="bar resolved" title={`Closed: ${d.closed}`} style={{ height: `${Math.max(d.closed ? 5 : 0, d.closed / maxDaily * 100)}%` }}/>
+              </div>
+              <small>{d.label}</small>
+            </div>)}
           </div>
-          <div className="chart-note"><Activity size={14}/>{isMr ? 'या चार्टसाठी पडताळलेला कामकाज डेटा अद्याप जोडलेला नाही. त्यामुळे नमुना आकडे दाखवले जात नाहीत.' : 'Verified activity data is not connected to this chart yet. No sample figures are shown.'}</div>
+          {loadError && <p role="alert" className="chart-note">{isMr ? 'डेटा लोड करण्यात अडचण:' : 'Could not load records:'} {loadError}</p>}
+          {!loadError && <div className="chart-note"><Activity size={14}/>{loading ? (isMr ? 'डेटा लोड होत आहे…' : 'Loading station records…') : (isMr ? `${station} साठी ${total} नोंदी. स्थिती बदलल्यावर चार्ट आपोआप अद्ययावत होतो.` : `${total} records for ${station}. Charts refresh automatically when a record status changes.`)}</div>}
         </section>
         <section className="panel status-panel">
           <div className="panel-heading">
-            <div><h2>{t.status}</h2><p>{isMr ? 'तक्रारींची स्थिती' : 'Complaint status breakdown'}</p></div>
+            <div><h2>{t.status}</h2><p>{isMr ? 'प्राप्तीपासून निकालीपर्यंतची स्थिती' : 'From receipt through closure'}</p></div>
             <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="donut-wrap">
-            <div className="donut donut-empty"><div><strong>0</strong><span>{isMr ? 'नोंदी नाहीत' : 'no records'}</span></div></div>
+            <div className={`donut ${sum ? '' : 'donut-empty'}`} style={{ background: `conic-gradient(${gradient})` }}><div><strong>{loading ? '…' : total}</strong><span>{isMr ? 'एकूण नोंदी' : 'total records'}</span></div></div>
             <div className="status-legend">
-              <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>—</b></div>
-              <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>—</b></div>
-              <div><i className="dot-amber"/><span>{isMr ? 'प्रलंबित' : 'Pending'}</span><b>—</b></div>
-              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>—</b></div>
+              <div><i className="dot-blue"/><span>{isMr ? 'प्राप्त' : 'Received'}</span><b>{loading ? '—' : received}</b></div>
+              <div><i className="dot-violet"/><span>{isMr ? 'चौकशी' : 'Under inquiry'}</span><b>{loading ? '—' : inquiry}</b></div>
+              <div><i className="dot-amber"/><span>{isMr ? 'तपास' : 'Investigation'}</span><b>{loading ? '—' : investigation}</b></div>
+              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>{loading ? '—' : closed}</b></div>
             </div>
           </div>
         </section>
       </div>
       <div className="content-grid lower-grid">
         <section className="panel activity-panel">
-          <div className="panel-heading">
-            <div><h2>{t.recent}</h2><p>{isMr ? 'सत्र व कार्यक्षेत्र नोंदी' : 'Session & workspace log'}</p></div>
-            <button className="text-button" onClick={() => go('law')}>{t.viewAll} <ExternalLink size={13}/></button>
-          </div>
+          <div className="panel-heading"><div><h2>{t.recent}</h2><p>{isMr ? 'या पोलीस ठाण्याच्या अलीकडील नोंदी' : 'Latest records for this station'}</p></div></div>
           <div className="activity-list">
-            <div className="activity-row">
-              <div className="activity-icon ai-0"><FileText size={16}/></div>
-              <div className="activity-main"><strong>{isMr ? 'अद्याप क्रियाकलाप नोंदी जोडलेल्या नाहीत' : 'No activity feed connected'}</strong><span>{isMr ? 'पडताळलेल्या ऑडिट नोंदी जोडल्यावर येथे दिसतील.' : 'Verified audit events will appear here when an activity feed is connected.'}</span></div>
-              <time>—</time>
-            </div>
+            {records.slice(0, 4).map(r => <div className="activity-row" key={r.id}>
+              <div className="activity-icon"><FileText size={16}/></div>
+              <div className="activity-main"><strong>{r.title}</strong><span>{r.entry_type} · {r.station} · {r.status || 'Received'}</span></div>
+              <time>{new Date(r.created_at).toLocaleDateString('en-IN')}</time>
+            </div>)}
+            {!loading && !records.length && <div className="dashboard-empty"><div className="dashboard-empty-icon"><Activity size={21}/></div><strong>{isMr ? 'अद्याप नोंदी नाहीत' : 'No station records yet'}</strong><span>{isMr ? 'नोंद तयार केल्यावर आकडेवारी येथे दिसेल.' : 'Records will appear here once created in the station registers.'}</span></div>}
           </div>
         </section>
         <section className="panel quick-panel">
-          <div className="panel-heading">
-            <div><h2>{t.quick}</h2><p>{isMr ? 'सामान्य कृती' : 'Common actions'}</p></div>
-            <FileText size={17} className="muted-icon"/>
-          </div>
+          <div className="panel-heading"><div><h2>{t.quick}</h2><p>{isMr ? 'सामान्य कृती' : 'Common actions'}</p></div><FileText size={17} className="muted-icon"/></div>
           <button className="quick-action" onClick={() => go('complaints')}><span className="quick-icon blue"><MessageSquareText size={17}/></span><span><b>{t.newComplaint}</b><small>{isMr ? 'तक्रार कार्यप्रवाह उघडा' : 'Open complaint workflow'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('law')}><span className="quick-icon violet"><BookOpen size={17}/></span><span><b>{t.searchLaw}</b><small>{isMr ? 'कायदे व स्रोत शोधा' : 'Search acts and sources'}</small></span><span className="quick-arrow">↗</span></button>
           <button className="quick-action" onClick={() => go('cases')}><span className="quick-icon amber"><ListChecks size={17}/></span><span><b>{t.draft}</b><small>{isMr ? 'तपास कामांची यादी' : 'Investigation task checklist'}</small></span><span className="quick-arrow">↗</span></button>
@@ -663,20 +714,12 @@ function Dashboard({ t, isMr, modules, go }: any) {
         </section>
       </div>
       <section className="module-section">
-        <div className="section-heading">
-          <div><h2>{isMr ? 'मॉड्यूल एक्सप्लोर करा' : 'Explore modules'}</h2><p>{isMr ? 'वेगवेगळ्या कार्यक्षेत्रांना भेट द्या' : 'Jump into the different workspaces'}</p></div>
-          <button className="outline-button small" onClick={() => go('complaints')}>{t.open} <ArrowUpRight size={14}/></button>
-        </div>
+        <div className="section-heading"><div><h2>{isMr ? 'मॉड्यूल एक्सप्लोर करा' : 'Explore modules'}</h2><p>{isMr ? 'वेगवेगळ्या कार्यक्षेत्रांना भेट द्या' : 'Jump into the different workspaces'}</p></div><button className="outline-button small" onClick={() => go('complaints')}>{t.open} <ArrowUpRight size={14}/></button></div>
         <div className="module-grid">
-          {modules.map((m: any) => {
-            const Icon = m.icon
-            return (
-              <button className="module-card" key={m.key + m.title} onClick={() => go(m.key)}>
-                <div className="module-card-top"><div className="module-icon"><Icon size={19}/></div><span className="module-count">{m.count}</span></div>
-                <strong>{m.title}</strong><p>{m.desc}</p><span className="module-link">{t.open} <ArrowUpRight size={13}/></span>
-              </button>
-            )
-          })}
+          {modules.map((m: any) => { const Icon = m.icon; return <button className="module-card" key={m.key + m.title} onClick={() => go(m.key)}>
+            <div className="module-card-top"><div className="module-icon"><Icon size={19}/></div><span className="module-count">{m.count}</span></div>
+            <strong>{m.title}</strong><p>{m.desc}</p><span className="module-link">{t.open} <ArrowUpRight size={13}/></span>
+          </button> })}
         </div>
       </section>
     </>
