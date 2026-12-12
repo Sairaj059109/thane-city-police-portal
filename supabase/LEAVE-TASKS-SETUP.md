@@ -1,0 +1,32 @@
+# Enabling the new Leave and Tasks modules
+
+The React UI has been committed, but these two modules require a database migration before they can save data. GitHub Pages cannot apply database migrations automatically.
+
+## Before applying
+
+1. Confirm this is the intended Supabase project and that the existing `public.profiles` table has `id`, `is_approved`, and `role` columns.
+2. Review the SQL in `supabase/migrations/202612130001_leave_tasks.sql` with your database administrator.
+3. Apply it in the Supabase SQL Editor or through your approved migration workflow.
+4. Test using two approved synthetic accounts (officer and admin). Do not use real police/citizen records for testing.
+
+## What the migration creates
+
+- `leave_requests`: officers can submit and view their own requests; approved admins can view all requests and approve/reject them.
+- `work_tasks`: approved users can create tasks; creators, assignees, and approved admins can view/update tasks allowed by row-level security.
+- Helper functions check that the signed-in account is approved and, for admin operations, has the admin role.
+
+The migration does **not** grant anyone admin status, approve accounts, change existing tables, create station records, or change the existing `station-files` Storage bucket policies.
+
+## Important security limitations
+
+- This is an initial workflow foundation, not a security certification.
+- Review the existing `profiles` policies before use. The helper functions use a fixed `search_path` and are granted only to authenticated users.
+- The task UI currently creates tasks without assigning another user. Assignment UI and audit history are future work.
+- Leave decisions currently record the reviewer identity but do not store a reviewer note in the UI.
+- File uploads remain dependent on existing Supabase Storage configuration. Verify bucket privacy and object policies before any real document is uploaded.
+- Do not place sensitive operational details in task titles or descriptions.
+- Keep this public GitHub Pages demo out of operational use until your department approves its hosting, identity controls, data retention, backups, incident response, and security review.
+
+## Free hosting
+
+GitHub Pages can host the static UI at no charge. Supabase usage and any AI gateway are separate services and may have free-tier limits. The AI module is not guaranteed to be online just because the UI builds.
