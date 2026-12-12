@@ -93,7 +93,9 @@ const activity = [
   { time: '09:20', title: 'Document template previewed', ref: 'DEMO-DOC-014', type: 'Documents' }
 ]
 
-function App() {
+type Role = 'user' | 'admin'
+
+function App({ role, onExit }: { role: Role; onExit: () => void }) {
   const [lang, setLang] = useState<Lang>('en')
   const [page, setPage] = useState<PageKey>('dashboard')
   const [query, setQuery] = useState('')
@@ -107,7 +109,7 @@ function App() {
   const t = copy[lang]
   const isMr = lang === 'mr'
 
-  const filteredNav = nav.filter(n => `${n.en} ${n.mr}`.toLowerCase().includes(query.toLowerCase()))
+  const filteredNav = nav.filter(n => role === 'admin' || n.key !== 'admin').filter(n => `${n.en} ${n.mr}`.toLowerCase().includes(query.toLowerCase()))
   const filteredComplaints = complaints.filter(c => (complaintFilter === 'All' || c.status === complaintFilter) &&
     `${c.id} ${c.category} ${c.mr} ${c.station} ${c.status}`.toLowerCase().includes(query.toLowerCase()))
   const filteredLaws = laws.filter(l => `${l.title} ${l.mr} ${l.category} ${l.description}`.toLowerCase().includes(lawQuery.toLowerCase()))
@@ -156,7 +158,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="secure-note"><LockKeyhole size={16}/><div><b>{isMr ? 'डेमो सुरक्षितता' : 'Demo safety'}</b><span>{isMr ? 'वास्तविक डेटा वापरू नका' : 'Never enter real case data'}</span></div></div>
-          <div className="profile-row"><div className="avatar">DO</div><div className="profile-text"><strong>{isMr ? 'डेमो अधिकारी' : 'Demo Officer'}</strong><span>{t.role}</span></div><ChevronDown size={16}/></div>
+          <div className="profile-row"><div className="avatar">DO</div><div className="profile-text"><strong>{role === 'admin' ? (isMr ? 'डेमो प्रशासक' : 'Demo Admin') : (isMr ? 'डेमो वापरकर्ता' : 'Demo User')}</strong><span>{t.role}</span></div><button className="text-button" onClick={onExit}>{t.signOut}</button></div>
         </div>
       </aside>
 
@@ -187,7 +189,7 @@ function App() {
 
           {noticeOpen && <div className="notice-banner"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>{isMr ? 'सार्वजनिक डेमो सूचना' : 'Public demo notice'}</strong><p>{t.noticeText}</p></div><button onClick={() => setNoticeOpen(false)} aria-label="Dismiss notice"><X size={16}/></button></div>}
 
-          {page === 'dashboard' && <Dashboard t={t} isMr={isMr} activity={activity} modules={moduleCards} go={go} />}
+          {page === 'dashboard' && <Dashboard t={t} isMr={isMr} activity={activity} modules={moduleCards.filter(m => role === 'admin' || m.key !== 'admin')} go={go} />}
           {page === 'complaints' && <ComplaintsPage isMr={isMr} filter={complaintFilter} setFilter={setComplaintFilter} records={filteredComplaints} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'ai' && <AiPage isMr={isMr} incident={incident} setIncident={setIncident} selected={selectedAgents} setSelected={setSelectedAgents} result={aiResult} run={() => setAiResult(true)} />}
@@ -229,7 +231,7 @@ function Dashboard({ t, isMr, activity, modules, go }: any) {
     </div>
     <div className="content-grid lower-grid">
       <section className="panel activity-panel">
-        <div className="panel-heading"><div><h2>{t.recent}</h2><p>{isMr ? 'प्रात्यक्षिक नोंदी' : 'Illustrative event log'}</p></div><button className="text-button" onClick={() => go('admin')}>{t.viewAll} <ExternalLink size={13}/></button></div>
+        <div className="panel-heading"><div><h2>{t.recent}</h2><p>{isMr ? 'प्रात्यक्षिक नोंदी' : 'Illustrative event log'}</p></div><button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button></div>
         <div className="activity-list">{activity.map((a: any, i: number) => <div className="activity-row" key={a.ref}><div className={`activity-icon ai-${i}`}><FileText size={16}/></div><div className="activity-main"><strong>{a.title}</strong><span>{a.ref} · {a.type}</span></div><time>{a.time}</time></div>)}</div>
       </section>
       <section className="panel quick-panel">
@@ -240,7 +242,7 @@ function Dashboard({ t, isMr, activity, modules, go }: any) {
         <button className="quick-action" onClick={() => go('ai')}><span className="quick-icon green"><Bot size={17}/></span><span><b>{t.aiReview}</b><small>{isMr ? 'AI नमुना कार्यक्षेत्र' : 'AI prototype workspace'}</small></span><span className="quick-arrow">↗</span></button>
       </section>
     </div>
-    <section className="module-section"><div className="section-heading"><div><h2>{isMr ? 'मॉड्यूल एक्सप्लोर करा' : 'Explore modules'}</h2><p>{isMr ? 'वेगवेगळ्या कार्यक्षेत्रांना भेट द्या' : 'Jump into the different workspaces'}</p></div><button className="outline-button small" onClick={() => go('admin')}>{t.showMore} <ArrowUpRight size={14}/></button></div>
+    <section className="module-section"><div className="section-heading"><div><h2>{isMr ? 'मॉड्यूल एक्सप्लोर करा' : 'Explore modules'}</h2><p>{isMr ? 'वेगवेगळ्या कार्यक्षेत्रांना भेट द्या' : 'Jump into the different workspaces'}</p></div><button className="outline-button small" onClick={() => go('complaints')}>{t.showMore} <ArrowUpRight size={14}/></button></div>
       <div className="module-grid">{modules.slice(0, 8).map((m: any) => { const Icon = m.icon; return <button className="module-card" key={m.key + m.title} onClick={() => go(m.key)}><div className="module-card-top"><div className="module-icon"><Icon size={19}/></div><span className="module-count">{m.count}</span></div><strong>{m.title}</strong><p>{m.desc}</p><span className="module-link">{t.open} <ArrowUpRight size={13}/></span></button> })}</div>
     </section>
   </>
@@ -312,4 +314,52 @@ function AdminPage({ isMr }: any) {
   return <div className="page-stack"><div className="admin-warning"><LockKeyhole size={20}/><div><strong>{isMr ? 'वास्तविक प्रमाणीकरण लागू नाही' : 'Real authentication is not implemented'}</strong><p>{isMr ? 'हे पृष्ठ UI नमुना आहे. पासवर्ड, सत्र, सर्व्हर-साइड भूमिका किंवा वास्तविक ऑडिट लॉग नाहीत.' : 'This is a UI mock-up. There are no passwords, sessions, server-side roles or real audit logs.'}</p></div></div><section className="panel"><div className="panel-heading"><div><h2>{isMr ? 'डेमो भूमिका' : 'Demo roles'}</h2><p>{isMr ? 'उत्पादन वापरासाठी सुरक्षा डिझाइन आवश्यक' : 'Production use requires a security design'}</p></div><span className="demo-chip">MOCK-UP</span></div><div className="role-list">{roles.map((r, i) => <div className="role-row" key={r.name}><div className={`role-avatar ${r.color}`}>{i === 0 ? 'DO' : i === 1 ? 'DS' : 'DA'}</div><div className="role-copy"><strong>{r.name}</strong><span>{r.access}</span></div><span className="status-pill pending">{isMr ? 'नमुना' : 'Demo only'}</span></div>)}</div></section><section className="panel"><div className="panel-heading"><div><h2>{isMr ? 'ऑडिट लॉग नमुना' : 'Sample audit log'}</h2><p>{isMr ? 'काल्पनिक UI इव्हेंट्स' : 'Fictional UI events'}</p></div><Activity size={17} className="muted-icon"/></div><div className="activity-list">{activity.map((a: any) => <div className="activity-row" key={a.ref}><div className="activity-icon"><Fingerprint size={16}/></div><div className="activity-main"><strong>{a.title}</strong><span>{a.ref} · {a.type}</span></div><time>{a.time}</time></div>)}</div><div className="notice-inline"><ShieldCheck size={16}/>{isMr ? 'उत्पादन प्रणालीसाठी सर्व्हर-साइड, छेडछाड-प्रतिरोधक ऑडिट आणि प्रवेश पुनरावलोकन आवश्यक आहे.' : 'Production requires server-side tamper-evident audit records and access reviews.'}</div></section></div>
 }
 
-export default App
+// Demo sign-in only. A static site cannot protect anything: never accept real passwords here.
+function Root() {
+  const [role, setRole] = useState<Role | null>(() => {
+    const saved = sessionStorage.getItem('demo-role')
+    return saved === 'user' || saved === 'admin' ? saved : null
+  })
+  const [tab, setTab] = useState<Role>('user')
+  const enter = (next: Role | null) => {
+    if (next) sessionStorage.setItem('demo-role', next)
+    else sessionStorage.removeItem('demo-role')
+    setRole(next)
+  }
+  if (role) return <App role={role} onExit={() => enter(null)} />
+  const css = `
+.login{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}
+.login-side{background:var(--navy);color:#d9e6f4;padding:48px;display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.login-side .brand{padding:0;border:0;height:auto}
+.login-side h2{font:800 34px/1.25 Manrope,sans-serif;color:#fff;margin:0;max-width:14ch}
+.login-side p{margin:0;font-size:13px;color:#91a9c1}
+.login-main{display:grid;place-items:center;padding:32px 20px}
+.login-box{width:100%;max-width:360px}
+.login-box h1{font:800 24px Manrope,sans-serif;color:var(--navy);margin:0 0 6px}
+.login-box>p{color:var(--muted);font-size:13px;margin:0 0 24px}
+.login-tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:20px}
+.login-tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:10px;color:var(--muted);font-weight:600}
+.login-tabs button[aria-pressed=true]{color:var(--navy);border-bottom-color:var(--blue)}
+.login-box label{display:block;font-size:12px;font-weight:600}
+.login-box input{display:block;width:100%;margin:6px 0 16px;padding:12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--text)}
+.login-box .primary-button{width:100%;font-size:14px;padding:13px}
+@media(max-width:760px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-side{padding:24px 20px}.login-side h2{font-size:22px;max-width:none}}
+`
+  return <main className="login"><style>{css}</style>
+    <section className="login-side">
+      <div className="brand"><div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div><div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div></div>
+      <h2>Operations portal prototype</h2>
+      <p>Public demo with synthetic data. Not an official government service.</p>
+    </section>
+    <section className="login-main"><div className="login-box">
+      <h1>{tab === 'admin' ? 'Admin login' : 'User login'}</h1>
+      <p>Demo access is filled in for you.</p>
+      <div className="login-tabs">{(['user', 'admin'] as Role[]).map(r => <button key={r} aria-pressed={tab === r} onClick={() => setTab(r)}>{r === 'admin' ? 'Admin' : 'User'}</button>)}</div>
+      <label>Demo ID<input readOnly value={`demo-${tab}`} /></label>
+      <label>Demo password<input readOnly type="password" value="demo-only" /></label>
+      <button className="primary-button" onClick={() => enter(tab)}>Sign in as {tab}</button>
+    </div></section>
+  </main>
+}
+
+export default Root
