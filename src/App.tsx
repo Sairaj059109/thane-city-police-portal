@@ -5,7 +5,7 @@ import {
   ExternalLink, FileSearch, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu,
   MessageSquareText, Plug, Scale, Search, Settings, Shield, ShieldCheck,
-  Sparkles, Users, X, CircleHelp
+  Sparkles, Users, X
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
 
@@ -34,7 +34,6 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
 const copy = {
   en: {
     badge: 'SUPABASE CONNECTED • LIVE WORKSPACE',
-    subtitle: 'Thane City Police Operations Portal',
     search: 'Search modules, laws…',
     command: 'Command centre',
     goodMorning: 'Operations overview',
@@ -61,7 +60,6 @@ const copy = {
   },
   mr: {
     badge: 'सुपाबेस जोडलेले • थेट कार्यक्षेत्र',
-    subtitle: 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल',
     search: 'मॉड्यूल, कायदे शोधा…',
     command: 'कमांड सेंटर',
     goodMorning: 'कार्यसंचालन आढावा',
@@ -825,7 +823,12 @@ function Root() {
 `
 
   if (sessionLoading) {
-    return <main className="login"><style>{loginCss}</style><div className="login-main"><p>Checking session…</p></div></main>
+    return (
+      <main className="login">
+        <style>{loginCss}</style>
+        <div className="login-main"><p>Checking session…</p></div>
+      </main>
+    )
   }
 
   if (userId && profile && profile.is_approved) {
@@ -841,3 +844,60 @@ function Root() {
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
         </div>
         <h2>Thane City Police Operations Portal</h2>
+        <p>Authenticated access via Supabase for authorised officers and administrators.</p>
+      </section>
+
+      <section className="login-main">
+        <div className="login-box">
+          {userId ? (
+            <>
+              <h1>Account pending approval</h1>
+              <p>Signed in as <strong>{userEmail}</strong>. An administrator must approve your profile before you can access station modules.</p>
+              {profileError && <div className="auth-msg">{profileError}</div>}
+              {!profile && !profileError && (
+                <div className="auth-msg">Profile row not found yet. Ensure the <code>public.profiles</code> table exists in Supabase.</div>
+              )}
+              <button className="primary-button" onClick={() => void handleSignOut()}>Sign out</button>
+            </>
+          ) : (
+            <>
+              <h1>{authMode === 'login' ? 'Officer & Admin Sign In' : 'Officer Registration'}</h1>
+              <p>{authMode === 'login' ? 'Sign in with your registered email and password.' : 'Register an officer account for admin approval.'}</p>
+              <div className="login-tabs">
+                <button aria-pressed={authMode === 'login'} onClick={() => { setAuthMode('login'); setFeedback(null) }}>Sign In</button>
+                <button aria-pressed={authMode === 'signup'} onClick={() => { setAuthMode('signup'); setFeedback(null) }}>Register</button>
+              </div>
+              <form onSubmit={(e) => void handleAuthSubmit(e)}>
+                {authMode === 'signup' && (
+                  <>
+                    <label>Full Name<input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Officer full name" /></label>
+                    <label>Buckle / Sevarth ID<input value={buckleId} onChange={e => setBuckleId(e.target.value)} placeholder="Optional ID" /></label>
+                    <label>Rank
+                      <select value={rank} onChange={e => setRank(e.target.value)}>
+                        <option>Police Constable</option>
+                        <option>Head Constable</option>
+                        <option>Assistant Sub-Inspector</option>
+                        <option>Sub-Inspector</option>
+                        <option>Inspector</option>
+                        <option>Administrator</option>
+                      </select>
+                    </label>
+                    <label>Police Station / Unit<input value={policeStation} onChange={e => setPoliceStation(e.target.value)} placeholder="Thane City" /></label>
+                  </>
+                )}
+                <label>Email<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="officer@example.com" /></label>
+                <label>Password<input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /></label>
+                <button className="primary-button" type="submit" disabled={submitting}>
+                  {submitting ? 'Please wait…' : authMode === 'login' ? 'Sign In' : 'Submit Registration'}
+                </button>
+              </form>
+              {feedback && <div className="auth-msg">{feedback}</div>}
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default Root
