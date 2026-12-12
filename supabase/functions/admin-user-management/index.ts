@@ -9,16 +9,34 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
+// Supabase now provides named publishable/secret keys as JSON dictionaries.
+// Keep legacy fallbacks so existing projects continue working during migration.
+const getNamedKey = (newEnvName: string, legacyEnvName: string): string | null => {
+  const raw = Deno.env.get(newEnvName)
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, unknown>
+      if (typeof keys.default === 'string' && keys.default.length > 0) return keys.default
+    } catch {
+      // Fall through to the legacy key if the new variable is not valid JSON.
+    }
+  }
+  return Deno.env.get(legacyEnvName) || null
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
   const url = Deno.env.get('SUPABASE_URL')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const serviceKey = getNamedKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY')
+  const publishableKey = getNamedKey('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY')
   const authHeader = req.headers.get('Authorization')
-  if (!url || !serviceKey || !authHeader) return json({ error: 'Server configuration or sign-in is missing.' }, 500)
+  if (!url || !serviceKey || !publishableKey || !authHeader) {
+    return json({ error: 'Server configuration or sign-in is missing. Check that Supabase Edge Functions provide the project keys.' }, 500)
+  }
 
-  const callerClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+  const callerClient = createClient(url, publishableKey, {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false, autoRefreshToken: false },
   })
