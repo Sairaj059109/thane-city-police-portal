@@ -1181,7 +1181,7 @@ function Root() {
             </>
           ) : (
             <>
-              <h1>{loginMr ? 'अधिकारी व प्रशासक साइन इन' : 'Officer &amp; Admin Sign In'}</h1>
+              <h1>{loginMr ? 'अधिकारी व प्रशासक साइन इन' : 'Officer & Admin Sign In'}</h1>
               <p>{loginMr ? 'प्रशासकाने दिलेल्या ईमेल व पासवर्डने साइन इन करा.' : 'Sign in with the email and password given by your administrator.'}</p>
               <form onSubmit={(e) => void handleAuthSubmit(e)}>
                 <label>{loginMr ? 'ईमेल' : 'Email'}<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="officer@example.com" /></label>
