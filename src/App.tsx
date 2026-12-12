@@ -501,14 +501,93 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
 }
 
 function Dashboard({ t, isMr, modules, go }: any) {
+  const [data, setData] = useState<{
+    pending: number | null
+    active: number | null
+    staff: number | null
+    complaintTotal: number | null
+    complaintRows: { status: string | null; created_at: string }[]
+    weekRows: { status: string | null; created_at: string }[]
+    loading: boolean
+    error: string | null
+  }>({ pending: null, active: null, staff: null, complaintTotal: null, complaintRows: [], weekRows: [], loading: true, error: null })
+
+  useEffect(() => {
+    let cancelled = false
+    const loadDashboard = async () => {
+      if (!isSupabaseConfigured) {
+        setData(current => ({ ...current, loading: false, error: isMr ? 'सुपाबेस कॉन्फिगरेशन उपलब्ध नाही.' : 'Supabase configuration is unavailable.' }))
+        return
+      }
+
+      const complaintTypes = ['Complaint', 'FIR', 'Zero FIR', 'NC complaint']
+      const caseTypes = ['Case diary', 'Panchanama', 'Seizure memo', 'Witness statement']
+      const weekStart = new Date()
+      weekStart.setDate(weekStart.getDate() - 6)
+      weekStart.setHours(0, 0, 0, 0)
+
+      const [pending, active, staff, complaintCount, complaintRows, weekRows] = await Promise.all([
+        supabase.from('station_records').select('id', { count: 'exact', head: true }).in('entry_type', complaintTypes).neq('status', 'Closed'),
+        supabase.from('station_records').select('id', { count: 'exact', head: true }).in('entry_type', caseTypes).neq('status', 'Closed'),
+        supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('is_approved', true),
+        supabase.from('station_records').select('id', { count: 'exact', head: true }).in('entry_type', complaintTypes),
+        supabase.from('station_records').select('status, created_at').in('entry_type', complaintTypes).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('station_records').select('status, created_at').gte('created_at', weekStart.toISOString()).order('created_at', { ascending: true }).limit(1000)
+      ])
+
+      const firstError = pending.error || active.error || staff.error || complaintCount.error || complaintRows.error || weekRows.error
+      if (cancelled) return
+      if (firstError) {
+        setData(current => ({ ...current, loading: false, error: firstError.message }))
+        return
+      }
+      setData({
+        pending: pending.count ?? 0,
+        active: active.count ?? 0,
+        staff: staff.count ?? 0,
+        complaintTotal: complaintCount.count ?? 0,
+        complaintRows: (complaintRows.data ?? []) as { status: string | null; created_at: string }[],
+        weekRows: (weekRows.data ?? []) as { status: string | null; created_at: string }[],
+        loading: false,
+        error: null
+      })
+    }
+    void loadDashboard()
+    return () => { cancelled = true }
+  }, [isMr])
+
+  const complaintStatuses = [
+    { label: isMr ? 'खुले' : 'Open', count: data.complaintRows.filter(r => r.status === 'Received').length, color: 'blue' },
+    { label: isMr ? 'चौकशी सुरू' : 'Under review', count: data.complaintRows.filter(r => r.status === 'Under inquiry' || r.status === 'Investigation').length, color: 'violet' },
+    { label: isMr ? 'प्रलंबित' : 'Pending', count: data.complaintRows.filter(r => !r.status || r.status === 'Pending').length, color: 'amber' },
+    { label: isMr ? 'बंद' : 'Closed', count: data.complaintRows.filter(r => r.status === 'Closed').length, color: 'green' }
+  ]
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date()
+    day.setDate(day.getDate() - (6 - index))
+    day.setHours(0, 0, 0, 0)
+    const nextDay = new Date(day)
+    nextDay.setDate(nextDay.getDate() + 1)
+    const records = data.weekRows.filter(r => {
+      const date = new Date(r.created_at).getTime()
+      return date >= day.getTime() && date < nextDay.getTime()
+    })
+    return {
+      label: day.toLocaleDateString(isMr ? 'mr-IN' : 'en-IN', { weekday: 'short' }),
+      received: records.length,
+      resolved: records.filter(r => r.status === 'Closed').length
+    }
+  })
+  const maxWeek = Math.max(1, ...week.map(d => Math.max(d.received, d.resolved)))
   const stats = [
-    { label: t.pending, value: '00', delta: isMr ? 'सुपाबेस जोडलेले' : 'Connected to Supabase', icon: MessageSquareText, color: 'blue', trend: 'up' },
-    { label: t.active, value: '00', delta: isMr ? 'सक्रिय कार्यक्षेत्र' : 'Active workspace', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
-    { label: t.deadlines, value: '00', delta: isMr ? 'पुढील ७ दिवस' : 'Next 7 days', icon: CalendarClock, color: 'amber', trend: 'down' },
-    { label: t.staff, value: '01', delta: isMr ? 'प्रमाणित सत्र' : 'Authenticated session', icon: Users, color: 'green', trend: 'up' }
+    { label: t.pending, value: data.loading ? '…' : data.pending === null ? '—' : String(data.pending), delta: isMr ? 'खुल्या तक्रारी' : 'Open complaint records', icon: MessageSquareText, color: 'blue', trend: 'up' },
+    { label: t.active, value: data.loading ? '…' : data.active === null ? '—' : String(data.active), delta: isMr ? 'बंद नसलेली प्रकरण नोंदी' : 'Unclosed case records', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
+    { label: t.deadlines, value: '—', delta: isMr ? 'देय तारीख फील्ड जोडलेले नाही' : 'Due-date data not configured', icon: CalendarClock, color: 'amber', trend: 'down' },
+    { label: t.staff, value: data.loading ? '…' : data.staff === null ? '—' : String(data.staff), delta: isMr ? 'मंजूर प्रोफाइल' : 'Approved profiles', icon: Users, color: 'green', trend: 'up' }
   ]
   return (
     <>
+      {data.error && <div className="notice" role="status"><strong>{isMr ? 'डॅशबोर्ड डेटा लोड झाला नाही' : 'Dashboard data could not be loaded'}</strong><p>{data.error}</p><p>{isMr ? 'डेटाबेस प्रवेश धोरणे आणि टेबल कॉन्फिगरेशन तपासा.' : 'Check Supabase table access policies and configuration.'}</p></div>}
       <div className="stats-grid">
         {stats.map((s: any) => {
           const Icon = s.icon
@@ -524,54 +603,57 @@ function Dashboard({ t, isMr, modules, go }: any) {
       <div className="dashboard-grid">
         <section className="panel workload-panel">
           <div className="panel-heading">
-            <div><h2>{t.workload}</h2><p>{isMr ? 'सात दिवसांचा आढावा' : '7-day activity overview'}</p></div>
+            <div><h2>{t.workload}</h2><p>{isMr ? 'मागील सात दिवसांचा डेटाबेस आढावा' : 'Database activity for the last 7 days'}</p></div>
             <span className="period-chip">7 {isMr ? 'दिवस' : 'days'} <ChevronDown size={13}/></span>
           </div>
           <div className="chart-legend">
-            <span><i className="legend-blue"/> {isMr ? 'प्राप्त' : 'Received'}</span>
-            <span><i className="legend-violet"/> {isMr ? 'निकाली' : 'Resolved'}</span>
+            <span><i className="legend-blue"/> {isMr ? 'नोंदी' : 'Records'}</span>
+            <span><i className="legend-violet"/> {isMr ? 'बंद नोंदी' : 'Closed records'}</span>
           </div>
-          <div className="bar-chart" aria-label="Workload bar chart">
-            {[['M',10,6],['T',14,8],['W',12,7],['T',18,11],['F',15,9],['S',20,12],['S',8,5]].map((d: any[], i) => (
-              <div className="bar-column" key={i}>
+          <div className="bar-chart" aria-label="Database activity over the last seven days">
+            {week.map((d, i) => (
+              <div className="bar-column" key={`${d.label}-${i}`}>
                 <div className="bar-pair">
-                  <span className="bar received" style={{height: `${d[1]}%`}}/>
-                  <span className="bar resolved" style={{height: `${d[2]}%`}}/>
+                  <span className="bar received" title={`${d.received} records`} style={{ height: `${Math.max(d.received ? 5 : 0, d.received / maxWeek * 100)}%` }}/>
+                  <span className="bar resolved" title={`${d.resolved} closed`} style={{ height: `${Math.max(d.resolved ? 5 : 0, d.resolved / maxWeek * 100)}%` }}/>
                 </div>
-                <small>{d[0]}</small>
+                <small>{d.label}</small>
               </div>
             ))}
           </div>
-          <div className="chart-note"><Activity size={14}/>{isMr ? 'लाइव्ह डेटाबेस सारण्या जोडल्यावर आकडे अद्यतनित होतील.' : 'Counts update as live database tables are connected.'}</div>
+          <div className="chart-note"><Activity size={14}/>{data.loading ? (isMr ? 'डेटा लोड होत आहे…' : 'Loading database activity…') : data.error ? (isMr ? 'चार्ट उपलब्ध नाही.' : 'Chart unavailable until database access is fixed.') : (isMr ? 'सुपाबेसमधील नोंदींवरून मोजणी.' : 'Counts calculated from records returned by Supabase.')}</div>
         </section>
         <section className="panel status-panel">
           <div className="panel-heading">
-            <div><h2>{t.status}</h2><p>{isMr ? 'तक्रारींची स्थिती' : 'Complaint status breakdown'}</p></div>
+            <div><h2>{t.status}</h2><p>{isMr ? 'तक्रारींची डेटाबेस स्थिती' : 'Complaint status from database'}</p></div>
             <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="donut-wrap">
-            <div className="donut"><div><strong>00</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
+            <div className="donut"><div><strong>{data.loading ? '…' : data.complaintTotal === null ? '—' : data.complaintTotal}</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
             <div className="status-legend">
-              <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>00</b></div>
-              <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>00</b></div>
-              <div><i className="dot-amber"/><span>{isMr ? 'प्रलंबित' : 'Pending'}</span><b>00</b></div>
-              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>00</b></div>
+              {complaintStatuses.map(item => (
+                <div key={item.label}><i className={`dot-${item.color}`}/><span>{item.label}</span><b>{data.loading ? '…' : data.error ? '—' : item.count}</b></div>
+              ))}
             </div>
           </div>
+          <p className="chart-note">{isMr ? 'स्थिती मोजणीसाठी जास्तीत जास्त १,००० अलीकडील तक्रार नोंदी तपासल्या जातात.' : 'Status breakdown uses up to 1,000 recent complaint records.'}</p>
         </section>
       </div>
       <div className="content-grid lower-grid">
         <section className="panel activity-panel">
           <div className="panel-heading">
-            <div><h2>{t.recent}</h2><p>{isMr ? 'सत्र व कार्यक्षेत्र नोंदी' : 'Session & workspace log'}</p></div>
-            <button className="text-button" onClick={() => go('law')}>{t.viewAll} <ExternalLink size={13}/></button>
+            <div><h2>{t.recent}</h2><p>{isMr ? 'अलीकडील नोंदी' : 'Recent database records'}</p></div>
+            <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="activity-list">
-            <div className="activity-row">
-              <div className="activity-icon ai-0"><FileText size={16}/></div>
-              <div className="activity-main"><strong>Supabase session verified</strong><span>Auth &amp; Profile RLS</span></div>
-              <time>Live</time>
-            </div>
+            {data.weekRows.slice(-4).reverse().map((record, index) => (
+              <div className="activity-row" key={`${record.created_at}-${index}`}>
+                <div className={`activity-icon ai-${index}`}><FileText size={16}/></div>
+                <div className="activity-main"><strong>{record.status || (isMr ? 'स्थिती नाही' : 'Status not set')}</strong><span>{new Date(record.created_at).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}</span></div>
+                <time>{isMr ? 'नोंद' : 'Record'}</time>
+              </div>
+            ))}
+            {!data.loading && !data.error && data.weekRows.length === 0 && <p>{isMr ? 'मागील सात दिवसांत नोंदी नाहीत.' : 'No records found for the last seven days.'}</p>}
           </div>
         </section>
         <section className="panel quick-panel">
