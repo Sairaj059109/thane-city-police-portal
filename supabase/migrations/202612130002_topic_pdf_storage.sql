@@ -42,6 +42,49 @@ using (
   and public.portal_user_is_admin()
 );
 
--- IMPORTANT: Storage policies are combined with existing policies. Review existing
--- policies on storage.objects for broad permissive rules that may allow access to
--- topic-pdfs despite these policies. Test with an approved non-admin account.
+-- Restrictive guardrails ensure broader pre-existing permissive policies cannot
+-- bypass the intended rules for this folder. Other bucket paths are unaffected.
+drop policy if exists "topic PDFs require approved reader" on storage.objects;
+create policy "topic PDFs require approved reader"
+on storage.objects as restrictive for select to authenticated
+using (
+  bucket_id <> 'station-files'
+  or name not like 'topic-pdfs/%'
+  or public.portal_user_is_approved()
+);
+
+drop policy if exists "topic PDFs require admin upload" on storage.objects;
+create policy "topic PDFs require admin upload"
+on storage.objects as restrictive for insert to authenticated
+with check (
+  bucket_id <> 'station-files'
+  or name not like 'topic-pdfs/%'
+  or public.portal_user_is_admin()
+);
+
+drop policy if exists "topic PDFs require admin update" on storage.objects;
+create policy "topic PDFs require admin update"
+on storage.objects as restrictive for update to authenticated
+using (
+  bucket_id <> 'station-files'
+  or name not like 'topic-pdfs/%'
+  or public.portal_user_is_admin()
+)
+with check (
+  bucket_id <> 'station-files'
+  or name not like 'topic-pdfs/%'
+  or public.portal_user_is_admin()
+);
+
+drop policy if exists "topic PDFs require admin delete" on storage.objects;
+create policy "topic PDFs require admin delete"
+on storage.objects as restrictive for delete to authenticated
+using (
+  bucket_id <> 'station-files'
+  or name not like 'topic-pdfs/%'
+  or public.portal_user_is_admin()
+);
+
+-- Test with an approved non-admin account and an unapproved account. Ensure
+-- the existing Storage policies permit normal approved users to list/read this
+-- folder but do not grant public or unauthorised access.
