@@ -96,7 +96,8 @@ const laws = [
   { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', source: 'https://www.mahapolice.gov.in/' }
 ]
 
-type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string }
+type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null }
+type Station = { name: string; zone: string }
 const STATUSES = ['Received', 'Under inquiry', 'Investigation', 'Closed']
 const SECTIONS: Record<string, string[]> = {
   complaints: ['Complaint', 'FIR', 'Zero FIR', 'NC complaint'],
@@ -158,13 +159,85 @@ function FileVault({ section }: { section: string }) {
   </section>
 }
 
-function StationRegister({ userId, section }: { userId: string; section: string }) {
+function parseCsv(text: string) {
+  const rows: string[][] = [[]]
+  let cell = '', quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c !== '"') cell += c
+      else if (text[i + 1] === '"') { cell += '"'; i++ }
+      else quoted = false
+    } else if (c === '"') quoted = true
+    else if (c === ',') { rows[rows.length - 1].push(cell); cell = '' }
+    else if (c === '\n') { rows[rows.length - 1].push(cell); cell = ''; rows.push([]) }
+    else if (c !== '\r') cell += c
+  }
+  rows[rows.length - 1].push(cell)
+  return rows.filter(r => r.some(x => x.trim()))
+}
+
+function ImportRecords({ userId, types, stations, onDone }: { userId: string; types: string[]; stations: string[]; onDone: () => Promise<void> }) {
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const template = `type,station,subject,details,status,date
+${types[0]},Naupada Police Station,Sample subject,"Sample details, made up",Closed,15-03-2025\n`
+
+  const run = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]
+    if (!file) return
+    input.value = ''
+    const text = (await file.text()).replace(/^\uFEFF/, '')
+    if (text.includes('\uFFFD')) return setMsg('Save the file as "CSV UTF-8" and try again.')
+    const [head, ...body] = parseCsv(text)
+    const col = (n: string) => head?.findIndex(h => h.trim().toLowerCase() === n) ?? -1
+    if (['type', 'station', 'subject', 'details'].some(n => col(n) < 0)) return setMsg('The first row needs: type, station, subject, details.')
+    if (!body.length || body.length > 500) return setMsg('A file must have 1 to 500 records.')
+    const records = []
+    for (let i = 0; i < body.length; i++) {
+      const get = (n: string) => (body[i][col(n)] ?? '').trim()
+      const type = types.find(t => t.toLowerCase() === get('type').toLowerCase())
+      const station = stations.find(n => n.toLowerCase() === get('station').toLowerCase())
+      const status = get('status') ? STATUSES.find(t => t.toLowerCase() === get('status').toLowerCase()) : 'Received'
+      const d = get('date').match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/)
+      const date = d ? new Date(Number(d[3]), Number(d[2]) - 1, Number(d[1]), 12) : null
+      const badDate = get('date') && (!date || date.getDate() !== Number(d![1]) || date.getMonth() !== Number(d![2]) - 1)
+      if (!type || !station || !status || !get('subject') || !get('details') || badDate)
+        return setMsg(`Row ${i + 2} has a wrong type, station, status or date, or an empty field. Nothing was imported.`)
+      records.push({ entry_type: type, title: get('subject'), details: get('details'), status, created_by: userId, station, ...(date ? { created_at: date.toISOString() } : {}) })
+    }
+    setBusy(true)
+    setMsg('Importing…')
+    const { error } = await supabase.from('station_records').insert(records, { defaultToNull: false })
+    setBusy(false)
+    setMsg(error ? error.message : `${records.length} records imported.`)
+    if (!error) await onDone()
+  }
+
+  return <section className="panel" style={{ padding: 18 }}>
+    <h2>Import old records (admin)</h2>
+    <p>CSV file, up to 500 records. Allowed types: {types.join(', ')}.</p>
+    <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + template)}`} download="records-template.csv">Download template</a></p>
+    <input type="file" accept=".csv" disabled={busy} onChange={e => void run(e.target)} />
+    {msg && <p role="status">{msg}</p>}
+  </section>
+}
+
+function StationRegister({ userId, section, canImport }: { userId: string; section: string; canImport: boolean }) {
   const TYPES = SECTIONS[section]
   const [rows, setRows] = useState<Entry[]>([])
   const [type, setType] = useState(TYPES[0])
   const [title, setTitle] = useState('')
   const [details, setDetails] = useState('')
   const [find, setFind] = useState('')
+  const [stations, setStations] = useState<Station[]>([])
+  const [station, setStation] = useState('')
+  useEffect(() => {
+    void supabase.from('police_stations').select('name, zone').order('id').then(({ data, error }) => {
+      if (error) setMsg(error.message)
+      else setStations(data as Station[])
+    })
+  }, [])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const ref = (id: number) => `TCP-${String(id).padStart(6, '0')}`
@@ -180,7 +253,7 @@ function StationRegister({ userId, section }: { userId: string; section: string 
     e.preventDefault()
     setBusy(true)
     const { data, error } = await supabase.from('station_records')
-      .insert({ entry_type: type, title: title.trim(), details: details.trim(), created_by: userId })
+      .insert({ entry_type: type, title: title.trim(), details: details.trim(), created_by: userId, station })
       .select().single()
     setBusy(false)
     if (error) return setMsg(error.message)
@@ -196,7 +269,7 @@ function StationRegister({ userId, section }: { userId: string; section: string 
     await load()
   }
 
-  const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status}`.toLowerCase().includes(find.toLowerCase()))
+  const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status} ${r.station ?? ''}`.toLowerCase().includes(find.toLowerCase()))
   const box = { display: 'block', width: '100%', margin: '4px 0 12px', padding: 10, border: '1px solid var(--line)', borderRadius: 7 }
 
   return <div className="page-stack">
@@ -205,6 +278,10 @@ function StationRegister({ userId, section }: { userId: string; section: string 
       <p>Test with made-up details until your department approves real data.</p>
       <form onSubmit={e => void save(e)}>
         <label>Type<select value={type} onChange={e => setType(e.target.value)} style={box}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>Police station<select required value={station} onChange={e => setStation(e.target.value)} style={box}>
+          <option value="">Select police station</option>
+          {[...new Set(stations.map(x => x.zone))].map(z => <optgroup key={z} label={z}>{stations.filter(x => x.zone === z).map(x => <option key={x.name}>{x.name}</option>)}</optgroup>)}
+        </select></label>
         <label>Subject<input required maxLength={150} value={title} onChange={e => setTitle(e.target.value)} style={box} /></label>
         <label>Details<textarea required rows={4} value={details} onChange={e => setDetails(e.target.value)} style={box} /></label>
         <button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save entry'}</button>
@@ -213,15 +290,16 @@ function StationRegister({ userId, section }: { userId: string; section: string 
     </section>
     <section className="panel" style={{ padding: 18 }}>
       <h2>Track entries</h2>
-      <input placeholder="Search number, type, subject or status" value={find} onChange={e => setFind(e.target.value)} style={box} />
+      <input placeholder="Search number, station, type, subject or status" value={find} onChange={e => setFind(e.target.value)} style={box} />
       {!shown.length && <p>No entries found.</p>}
       {shown.map(r => <div key={r.id} style={{ borderTop: '1px solid var(--line)', padding: '12px 0' }}>
         <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
-        <small>{new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
+        <small>{r.station ?? 'No station'} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
         <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
       </div>)}
     </section>
+    {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} />}
     <FileVault section={section} />
   </div>
 }
@@ -384,7 +462,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               go={go}
             />
           )}
-          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} />}
+          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'ai' && (
             <AiPage
