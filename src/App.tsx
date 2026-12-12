@@ -972,7 +972,8 @@ function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: Of
         <div className="panel-heading">
           <div>
             <h2>{isMr ? 'अधिकारी खाते मंजुरी व भूमिका' : 'Officer approvals & roles'}</h2>
-            <p>{isMr ? 'नोंदणीकृत अधिकाऱ्यांना मंजुरी द्या किंवा भूमिका बदला.' : 'Approve registered officers or assign admin privileges.'}</p>
+            <p>{isMr ? 'नोंदणीकृत अधिकाऱ्यांना मंजुरी द्या किंवा भूमिका बदला. बदल सर्व्हरवरील RLS धोरणांनीही मर्यादित असणे आवश्यक आहे.' : 'Approve registered officers or assign admin privileges. Database RLS must independently enforce these actions.'}</p>
+            <p className="fine-print">{isMr ? 'स्वतःच्या खात्याची भूमिका किंवा मंजुरी बदलू नका. अधिकृत डेटासाठी वापरण्यापूर्वी प्रोफाइल आणि Storage RLS धोरणांची तपासणी करा.' : 'Do not change your own role or approval here. Review profile and Storage RLS policies before using real data.'}</p>
           </div>
           <span className="demo-chip">{currentProfile.role.toUpperCase()}</span>
         </div>
@@ -989,18 +990,22 @@ function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: Of
                   <span>{p.rank} • {p.police_station}{p.buckle_or_sevarth_id ? ` • ${p.buckle_or_sevarth_id}` : ''}</span>
                 </div>
                 <div className="head-actions">
-                  <button
-                    className="outline-button small"
-                    onClick={() => void updateApproval(p.id, !p.is_approved, p.role)}
-                  >
-                    {p.is_approved ? (isMr ? 'मंजूर' : 'Approved') : (isMr ? 'मंजूर करा' : 'Approve')}
-                  </button>
-                  <button
-                    className="outline-button small"
-                    onClick={() => void updateApproval(p.id, true, p.role === 'admin' ? 'officer' : 'admin')}
-                  >
-                    {p.role === 'admin' ? 'Set Officer' : 'Make Admin'}
-                  </button>
+                  {p.id === currentProfile.id
+                    ? <span className="fine-print">{isMr ? 'आपले खाते' : 'Your account'}</span>
+                    : <>
+                      <button
+                        className="outline-button small"
+                        onClick={() => void updateApproval(p.id, !p.is_approved, p.role)}
+                      >
+                        {p.is_approved ? (isMr ? 'मंजूर' : 'Approved') : (isMr ? 'मंजूर करा' : 'Approve')}
+                      </button>
+                      <button
+                        className="outline-button small"
+                        onClick={() => void updateApproval(p.id, true, p.role === 'admin' ? 'officer' : 'admin')}
+                      >
+                        {p.role === 'admin' ? (isMr ? 'अधिकारी करा' : 'Set Officer') : (isMr ? 'प्रशासक करा' : 'Make Admin')}
+                      </button>
+                    </>}
                 </div>
               </div>
             ))}
@@ -1012,6 +1017,8 @@ function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: Of
 }
 
 function Root() {
+  const [loginLang, setLoginLang] = useState<Lang>(() => localStorage.getItem('tcp-portal-language') === 'mr' ? 'mr' : 'en')
+  const loginMr = loginLang === 'mr'
   const [sessionLoading, setSessionLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
   const [userEmail, setUserEmail] = useState<string | null>(null)
@@ -1131,31 +1138,32 @@ function Root() {
           <div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div>
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
         </div>
-        <h2>Thane City Police Operations Portal</h2>
-        <p>Authenticated access via Supabase for authorised officers and administrators.</p>
+        <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
+        <p>{loginMr ? 'अधिकृत अधिकारी व प्रशासकांसाठी प्रमाणित प्रवेश.' : 'Authenticated access via Supabase for authorised officers and administrators.'}</p>
       </section>
 
       <section className="login-main">
         <div className="login-box">
+          <button className="language-button" type="button" onClick={() => { const next: Lang = loginMr ? 'en' : 'mr'; setLoginLang(next); localStorage.setItem('tcp-portal-language', next); document.documentElement.lang = next }}><Languages size={16}/><span>{loginMr ? 'English' : 'मराठी'}</span></button>
           {userId ? (
             <>
-              <h1>Account pending approval</h1>
-              <p>Signed in as <strong>{userEmail}</strong>. An administrator must approve your profile before you can access station modules.</p>
+              <h1>{loginMr ? 'खाते मंजुरी प्रलंबित' : 'Account pending approval'}</h1>
+              <p>{loginMr ? <> <strong>{userEmail}</strong> म्हणून साइन इन केले आहे. पोलीस ठाण्याचे मॉड्यूल वापरण्यापूर्वी प्रशासकाने प्रोफाइल मंजूर करणे आवश्यक आहे. </> : <>Signed in as <strong>{userEmail}</strong>. An administrator must approve your profile before you can access station modules.</>}</p>
               {profileError && <div className="auth-msg">{profileError}</div>}
               {!profile && !profileError && (
-                <div className="auth-msg">Profile row not found yet. Ensure the <code>public.profiles</code> table exists in Supabase.</div>
+                <div className="auth-msg">{loginMr ? <>प्रोफाइल नोंद सापडली नाही. Supabase मध्ये <code>public.profiles</code> टेबल आहे याची खात्री करा.</> : <>Profile row not found yet. Ensure the <code>public.profiles</code> table exists in Supabase.</>}</div>
               )}
-              <button className="primary-button" onClick={() => void handleSignOut()}>Sign out</button>
+              <button className="primary-button" onClick={() => void handleSignOut()}>{loginMr ? 'बाहेर पडा' : 'Sign out'}</button>
             </>
           ) : (
             <>
-              <h1>Officer &amp; Admin Sign In</h1>
-              <p>Sign in with the email and password given by your administrator.</p>
+              <h1>{loginMr ? 'अधिकारी व प्रशासक साइन इन' : 'Officer &amp; Admin Sign In'}</h1>
+              <p>{loginMr ? 'प्रशासकाने दिलेल्या ईमेल व पासवर्डने साइन इन करा.' : 'Sign in with the email and password given by your administrator.'}</p>
               <form onSubmit={(e) => void handleAuthSubmit(e)}>
-                <label>Email<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="officer@example.com" /></label>
-                <label>Password<input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /></label>
+                <label>{loginMr ? 'ईमेल' : 'Email'}<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="officer@example.com" /></label>
+                <label>{loginMr ? 'पासवर्ड' : 'Password'}<input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /></label>
                 <button className="primary-button" type="submit" disabled={submitting}>
-                  {submitting ? 'Please wait…' : 'Sign In'}
+                  {submitting ? (loginMr ? 'कृपया थांबा…' : 'Please wait…') : (loginMr ? 'साइन इन' : 'Sign In')}
                 </button>
               </form>
               {feedback && <div className="auth-msg">{feedback}</div>}
