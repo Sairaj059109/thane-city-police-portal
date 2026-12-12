@@ -52,8 +52,28 @@ Deno.serve(async (req) => {
     .eq('id', authData.user.id)
     .maybeSingle()
 
-  if (profileError || !callerProfile || callerProfile.role !== 'admin' || callerProfile.is_approved !== true) {
-    return json({ error: 'Only an approved administrator can manage accounts.' }, 403)
+  if (profileError) {
+    // Log the database error without logging credentials or access tokens.
+    console.error('Admin profile lookup failed:', {
+      code: profileError.code,
+      message: profileError.message,
+      userId: authData.user.id,
+    })
+    return json({ error: 'Could not verify your administrator profile. Check the Edge Function logs for "Admin profile lookup failed".' }, 500)
+  }
+
+  if (!callerProfile) {
+    console.warn('Admin profile row not found for authenticated user:', authData.user.id)
+    return json({ error: 'No profiles row was found for the currently signed-in account. Sign in with the account linked to your admin profile.' }, 403)
+  }
+
+  if (callerProfile.role !== 'admin' || callerProfile.is_approved !== true) {
+    console.warn('Signed-in user is not an approved admin:', {
+      userId: authData.user.id,
+      role: callerProfile.role,
+      isApproved: callerProfile.is_approved,
+    })
+    return json({ error: 'The signed-in account is not an approved administrator. Verify the role and approval for this account.' }, 403)
   }
 
   let input: Record<string, unknown>
