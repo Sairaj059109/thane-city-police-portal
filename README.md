@@ -6,7 +6,7 @@ A responsive React + TypeScript starter website for exploring a proposed police-
 
 - Uses synthetic sample records only.
 - Does not connect to CCTNS, ICJS, police databases, citizen services, or any government system.
-- The AI Agent Centre produces a sample response only; it does not call an AI model.
+- The AI Agent Centre can call a separately configured private Ollama gateway; it is unavailable until that gateway and Supabase profile checks are configured.
 - Login/roles and audit views are mock-ups, not real authentication or access control.
 - Document vault, uploads, cloud storage, offline synchronisation, and server persistence are not implemented.
 - Legal library cards are a small sample catalogue with links to official sources, not a complete or authoritative law database.
@@ -96,7 +96,7 @@ jobs:
 
 Because the Vite `base` is set to `./`, this build is intended to work from a project repository path as well as a root path. GitHub Pages is static hosting only.
 
-## Implemented in v0.1.0
+## Local AI Agent Centre\n\nThe AI Agent Centre now includes a chat interface and six focused agents. It sends requests to the Node gateway in `api/server.mjs`, which validates the user's Supabase session and approved profile before calling Ollama. The browser does not call Ollama directly. The default browser gateway URL is `http://127.0.0.1:8787`; for a multi-user deployment, configure `VITE_AI_API_URL` to the approved private HTTPS gateway and restrict `ALLOWED_ORIGINS`.\n\nFollow `api/README.md` for setup and security limitations. Local models do not have unlimited compute: throughput depends on hardware and uptime, and the starter gateway limits requests. Do not enter real police or personal data until the department has approved the system. GitHub Pages is static hosting and is not itself a secure police-data environment.\n\n## Implemented in v0.1.0
 
 - Responsive dashboard and sidebar navigation.
 - English/Marathi UI toggle.
@@ -112,7 +112,7 @@ Because the Vite `base` is set to `./`, this build is intended to work from a pr
 - Real login, password reset, MFA, session security, and role enforcement.
 - Database, server API, secure file storage, backups, or offline sync.
 - Complete legal corpus, official judgment ingestion, citation validation, or legal RAG.
-- Live AI provider integration or agent orchestration.
+- Department-approved deployment and security review for the local AI gateway; see `api/README.md`.
 - CCTNS/ICJS or any police/government system integration.
 - Digital signatures, official register workflows, or production audit logs.
 - Security review, departmental approval, penetration testing, and production readiness.
