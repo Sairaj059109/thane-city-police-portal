@@ -107,6 +107,57 @@ const SECTIONS: Record<string, string[]> = {
   courts: ['Court date', 'Charge-sheet deadline', 'Summons', 'Warrant'],
 }
 
+type StoredFile = { name: string; view: string; download: string }
+
+function FileVault({ section }: { section: string }) {
+  const [files, setFiles] = useState<StoredFile[]>([])
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const bucket = () => supabase.storage.from('station-files')
+
+  const load = async () => {
+    const { data, error } = await bucket().list(section, { limit: 100, sortBy: { column: 'name', order: 'desc' } })
+    if (error) return setMsg(error.message)
+    const names = (data ?? []).filter(f => f.id).map(f => f.name)
+    if (!names.length) return setFiles([])
+    const paths = names.map(n => `${section}/${n}`)
+    const [view, down] = await Promise.all([
+      bucket().createSignedUrls(paths, 3600),
+      bucket().createSignedUrls(paths, 3600, { download: true }),
+    ])
+    if (view.error || down.error) return setMsg((view.error || down.error)!.message)
+    setFiles(names.map((name, i) => ({ name, view: view.data[i].signedUrl, download: down.data[i].signedUrl })))
+  }
+  useEffect(() => { void load() }, [section])
+
+  const upload = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]
+    if (!file) return
+    input.value = ''
+    if (!/\.(pdf|xlsx|xls)$/i.test(file.name)) return setMsg('Only PDF and Excel files are allowed.')
+    if (file.size > 10 * 1024 * 1024) return setMsg('The file must be smaller than 10 MB.')
+    setBusy(true)
+    setMsg('Uploading…')
+    const path = `${section}/${Date.now()}_${file.name.replace(/[^A-Za-z0-9._-]+/g, '_')}`
+    const { error } = await bucket().upload(path, file)
+    setBusy(false)
+    setMsg(error ? error.message : 'File uploaded.')
+    if (!error) await load()
+  }
+
+  return <section className="panel" style={{ padding: 18 }}>
+    <h2>PDF and Excel files</h2>
+    <input type="file" accept=".pdf,.xlsx,.xls" disabled={busy} onChange={e => void upload(e.target)} />
+    {msg && <p role="status">{msg}</p>}
+    {!files.length && <p>No files uploaded.</p>}
+    {files.map(f => <div key={f.name} style={{ borderTop: '1px solid var(--line)', padding: '10px 0', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+      <span style={{ flex: 1, wordBreak: 'break-all' }}>{f.name.replace(/^\d+_/, '')}</span>
+      {/\.pdf$/i.test(f.name) && <a href={f.view} target="_blank" rel="noreferrer">View</a>}
+      <a href={f.download}>Download</a>
+    </div>)}
+  </section>
+}
+
 function StationRegister({ userId, section }: { userId: string; section: string }) {
   const TYPES = SECTIONS[section]
   const [rows, setRows] = useState<Entry[]>([])
@@ -171,6 +222,7 @@ function StationRegister({ userId, section }: { userId: string; section: string 
         <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
       </div>)}
     </section>
+    <FileVault section={section} />
   </div>
 }
 
@@ -345,6 +397,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               run={() => setAiResult(true)}
             />
           )}
+          {page === 'documents' && <FileVault section="documents" />}
           {page === 'documents' && (
             <GenericPage
               isMr={isMr}
