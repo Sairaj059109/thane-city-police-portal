@@ -104,3 +104,19 @@ input,textarea,select{border-radius:11px!important}
 .stat-value{font-size:27px;line-height:1.2}
 .stat-bottom{color:#6e6e73;line-height:1.5}
 .status-legend b{color:#6e6e73}
+
+
+/* Apple-inspired native file chooser replacement */
+.apple-file-picker{width:100%;margin:10px 0 14px}
+.apple-file-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.apple-file-input:focus-visible+.apple-file-dropzone{outline:3px solid #0071e3;outline-offset:3px}
+.apple-file-dropzone{display:flex;align-items:center;gap:14px;width:100%;min-height:86px;padding:16px 18px;border:1px solid rgba(0,0,0,.09);border-radius:18px;background:linear-gradient(180deg,#fff,#fbfbfd);box-shadow:0 3px 12px rgba(0,0,0,.035);cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s;box-sizing:border-box}
+.apple-file-dropzone:hover{border-color:#b7d6ff;box-shadow:0 8px 22px rgba(0,113,227,.09);transform:translateY(-1px)}
+.apple-file-dropzone.is-disabled{opacity:.58;cursor:wait;transform:none}
+.apple-file-symbol{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:14px;background:#eaf3ff;color:#0071e3}
+.apple-file-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.apple-file-copy strong{font-size:13px;font-weight:650;color:#1d1d1f;letter-spacing:-.2px}
+.apple-file-copy small{font-size:11px;line-height:1.45;color:#6e6e73;overflow-wrap:anywhere}
+.apple-file-button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:9px 14px;border-radius:999px;background:#0071e3;color:white;font-size:11px;font-weight:650;white-space:nowrap;box-shadow:0 2px 5px rgba(0,113,227,.15)}
+.apple-file-dropzone:hover .apple-file-button{background:#0077ed}
+@media(max-width:520px){.apple-file-dropzone{gap:10px;padding:13px;min-height:78px;border-radius:15px}.apple-file-symbol{width:39px;height:39px;flex-basis:39px}.apple-file-copy strong{font-size:12px}.apple-file-copy small{font-size:10px}.apple-file-button{padding:8px 10px;font-size:10px}}
