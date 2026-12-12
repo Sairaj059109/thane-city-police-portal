@@ -180,8 +180,8 @@ function parseCsv(text: string) {
 function ImportRecords({ userId, types, stations, onDone, isMr = false }: { userId: string; types: string[]; stations: string[]; onDone: () => Promise<void>; isMr?: boolean }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  const template = `type,station,subject,details,status,date
-${types[0]},Naupada Police Station,Sample subject,"Sample details, made up",Closed,15-03-2025\n`
+  // Header-only template avoids invented station names or records.
+  const template = 'type,station,subject,details,status,date\n'
 
   const run = async (input: HTMLInputElement) => {
     const file = input.files?.[0]
@@ -494,10 +494,10 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
 
 function Dashboard({ t, isMr, modules, go }: any) {
   const stats = [
-    { label: t.pending, value: '00', delta: isMr ? 'सुपाबेस जोडलेले' : 'Connected to Supabase', icon: MessageSquareText, color: 'blue', trend: 'up' },
-    { label: t.active, value: '00', delta: isMr ? 'सक्रिय कार्यक्षेत्र' : 'Active workspace', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
-    { label: t.deadlines, value: '00', delta: isMr ? 'पुढील ७ दिवस' : 'Next 7 days', icon: CalendarClock, color: 'amber', trend: 'down' },
-    { label: t.staff, value: '01', delta: isMr ? 'प्रमाणित सत्र' : 'Authenticated session', icon: Users, color: 'green', trend: 'up' }
+    { label: t.pending, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: MessageSquareText, color: 'blue', trend: 'up' },
+    { label: t.active, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
+    { label: t.deadlines, value: '—', delta: isMr ? 'डेटा जोडलेला नाही' : 'Verified data not connected', icon: CalendarClock, color: 'amber', trend: 'down' },
+    { label: t.staff, value: '—', delta: isMr ? 'कर्मचारी आकडे जोडलेले नाहीत' : 'Staff metrics not connected', icon: Users, color: 'green', trend: 'up' }
   ]
   return (
     <>
@@ -524,17 +524,9 @@ function Dashboard({ t, isMr, modules, go }: any) {
             <span><i className="legend-violet"/> {isMr ? 'निकाली' : 'Resolved'}</span>
           </div>
           <div className="bar-chart" aria-label="Workload bar chart">
-            {[['M',10,6],['T',14,8],['W',12,7],['T',18,11],['F',15,9],['S',20,12],['S',8,5]].map((d: any[], i) => (
-              <div className="bar-column" key={i}>
-                <div className="bar-pair">
-                  <span className="bar received" style={{height: `${d[1]}%`}}/>
-                  <span className="bar resolved" style={{height: `${d[2]}%`}}/>
-                </div>
-                <small>{d[0]}</small>
-              </div>
-            ))}
+            <div style={{ padding: '32px 8px', textAlign: 'center', color: 'var(--muted)' }}>{isMr ? 'पडताळलेला डेटा उपलब्ध नाही' : 'No verified activity data available'}</div>
           </div>
-          <div className="chart-note"><Activity size={14}/>{isMr ? 'लाइव्ह डेटाबेस सारण्या जोडल्यावर आकडे अद्यतनित होतील.' : 'Counts update as live database tables are connected.'}</div>
+          <div className="chart-note"><Activity size={14}/>{isMr ? 'या चार्टसाठी पडताळलेला कामकाज डेटा अद्याप जोडलेला नाही. त्यामुळे नमुना आकडे दाखवले जात नाहीत.' : 'Verified activity data is not connected to this chart yet. No sample figures are shown.'}</div>
         </section>
         <section className="panel status-panel">
           <div className="panel-heading">
@@ -542,12 +534,12 @@ function Dashboard({ t, isMr, modules, go }: any) {
             <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="donut-wrap">
-            <div className="donut"><div><strong>00</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
+            <div className="donut"><div><strong>—</strong><span>{isMr ? 'डेटा नाही' : 'no data'}</span></div></div>
             <div className="status-legend">
-              <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>00</b></div>
-              <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>00</b></div>
-              <div><i className="dot-amber"/><span>{isMr ? 'प्रलंबित' : 'Pending'}</span><b>00</b></div>
-              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>00</b></div>
+              <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>—</b></div>
+              <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>—</b></div>
+              <div><i className="dot-amber"/><span>{isMr ? 'प्रलंबित' : 'Pending'}</span><b>—</b></div>
+              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>—</b></div>
             </div>
           </div>
         </section>
@@ -561,8 +553,8 @@ function Dashboard({ t, isMr, modules, go }: any) {
           <div className="activity-list">
             <div className="activity-row">
               <div className="activity-icon ai-0"><FileText size={16}/></div>
-              <div className="activity-main"><strong>Supabase session verified</strong><span>Auth &amp; Profile RLS</span></div>
-              <time>Live</time>
+              <div className="activity-main"><strong>{isMr ? 'अद्याप क्रियाकलाप नोंदी जोडलेल्या नाहीत' : 'No activity feed connected'}</strong><span>{isMr ? 'पडताळलेल्या ऑडिट नोंदी जोडल्यावर येथे दिसतील.' : 'Verified audit events will appear here when an activity feed is connected.'}</span></div>
+              <time>—</time>
             </div>
           </div>
         </section>
