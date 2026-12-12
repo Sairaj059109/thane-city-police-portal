@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness,
+  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound,
   CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
   ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu,
@@ -326,13 +326,92 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
   </div>
 }
 
-function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSignOut: () => Promise<void> }) {
+function ProfileEditor({ profile, isMr, onClose, onSaved }: {
+  profile: OfficerProfile; isMr: boolean; onClose: () => void; onSaved: (p: OfficerProfile) => void
+}) {
+  const [name, setName] = useState(profile.full_name || '')
+  const [rank, setRank] = useState(profile.rank || '')
+  const [station, setStation] = useState(profile.police_station || '')
+  const [buckle, setBuckle] = useState(profile.buckle_or_sevarth_id || '')
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [preview, setPreview] = useState('')
+
+  useEffect(() => {
+    if (!photo) { setPreview(''); return }
+    const url = URL.createObjectURL(photo)
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [photo])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setMessage('')
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    if (authError || !authData.user || authData.user.id !== profile.id) {
+      setBusy(false); setMessage(isMr ? 'सत्र पडताळता आले नाही. पुन्हा लॉगिन करा.' : 'Could not verify your session. Please sign in again.'); return
+    }
+    let avatarPath = authData.user.user_metadata?.avatar_path as string | undefined
+    if (photo) {
+      if (!/^image\/(jpeg|png|webp)$/.test(photo.type) || photo.size > 3 * 1024 * 1024) {
+        setBusy(false); setMessage(isMr ? 'JPG, PNG किंवा WebP फोटो 3 MB पेक्षा कमी असावा.' : 'Choose a JPG, PNG or WebP photo under 3 MB.'); return
+      }
+      const ext = photo.type === 'image/png' ? 'png' : photo.type === 'image/webp' ? 'webp' : 'jpg'
+      avatarPath = 'profile-photos/' + profile.id + '/avatar.' + ext
+      const { error } = await supabase.storage.from('station-files').upload(avatarPath, photo, { upsert: true, contentType: photo.type })
+      if (error) { setBusy(false); setMessage(error.message); return }
+    }
+    const { data, error } = await supabase.from('profiles').update({
+      full_name: name.trim(), rank: rank.trim(), police_station: station.trim(),
+      buckle_or_sevarth_id: buckle.trim() || null
+    }).eq('id', profile.id).select('id, full_name, buckle_or_sevarth_id, rank, police_station, role, is_approved').single()
+    if (error || !data) { setBusy(false); setMessage(error?.message || 'Could not save profile.'); return }
+    if (photo && avatarPath) {
+      const { error: metadataError } = await supabase.auth.updateUser({ data: { avatar_path: avatarPath } })
+      if (metadataError) { setBusy(false); setMessage(isMr ? 'माहिती जतन झाली; पण फोटोचा संदर्भ जतन झाला नाही: ' + metadataError.message : 'Profile saved, but photo reference could not be saved: ' + metadataError.message); onSaved(data as OfficerProfile); return }
+    }
+    setBusy(false); onSaved(data as OfficerProfile); onClose()
+  }
+
+  return <div className="profile-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-editor-title">
+      <div className="profile-modal-head">
+        <div><span className="profile-modal-kicker">{isMr ? 'खाते सेटिंग्ज' : 'ACCOUNT SETTINGS'}</span><h2 id="profile-editor-title">{isMr ? 'तुमचे प्रोफाइल' : 'Customize your profile'}</h2><p>{isMr ? 'तुमची माहिती आणि प्रोफाइल फोटो बदला.' : 'Edit your details and upload a profile photo.'}</p></div>
+        <button className="icon-button" type="button" onClick={onClose} aria-label={isMr ? 'बंद करा' : 'Close'}><X size={18}/></button>
+      </div>
+      <form onSubmit={e => void save(e)}>
+        <label className="profile-photo-picker">
+          <span className="profile-photo-preview">{preview ? <img src={preview} alt="" /> : <UserRound size={28}/>}</span>
+          <span className="profile-photo-copy"><strong>{isMr ? 'प्रोफाइल फोटो' : 'Profile photo'}</strong><small>{photo?.name || (isMr ? 'JPG, PNG किंवा WebP • कमाल 3 MB' : 'JPG, PNG or WebP • max 3 MB')}</small></span>
+          <span className="profile-photo-button"><Camera size={15}/>{isMr ? 'फोटो निवडा' : 'Upload photo'}</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setPhoto(e.target.files?.[0] || null)} />
+        </label>
+        <label className="profile-field">{isMr ? 'पूर्ण नाव' : 'Full name'}<input required maxLength={120} value={name} onChange={e => setName(e.target.value)}/></label>
+        <div className="profile-fields-grid">
+          <label className="profile-field">{isMr ? 'पद / दर्जा' : 'Rank / designation'}<input required maxLength={100} value={rank} onChange={e => setRank(e.target.value)}/></label>
+          <label className="profile-field">{isMr ? 'पोलीस ठाणे / कार्यालय' : 'Police station / office'}<input required maxLength={160} value={station} onChange={e => setStation(e.target.value)}/></label>
+        </div>
+        <label className="profile-field">{isMr ? 'बकल / सेवर्थ क्रमांक' : 'Buckle / Sevarth ID'}<input maxLength={100} value={buckle} onChange={e => setBuckle(e.target.value)} /></label>
+        <div className="profile-readonly"><span>{isMr ? 'भूमिका' : 'Access role'}</span><strong>{profile.role.toUpperCase()}</strong><small>{isMr ? 'भूमिका फक्त प्रशासक बदलू शकतो.' : 'Only an administrator can change access roles.'}</small></div>
+        {message && <p className="profile-message" role="status">{message}</p>}
+        <div className="profile-modal-actions"><button className="outline-button" type="button" onClick={onClose}>{isMr ? 'रद्द करा' : 'Cancel'}</button><button className="primary-button" disabled={busy}>{busy ? (isMr ? 'जतन होत आहे…' : 'Saving…') : <><Save size={15}/>{isMr ? 'बदल जतन करा' : 'Save changes'}</>}</button></div>
+      </form>
+    </section>
+  </div>
+}
+
+function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: OfficerProfile; onSignOut: () => Promise<void>; onProfileUpdate: (p: OfficerProfile) => void }) {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('tcp-portal-language') === 'mr' ? 'mr' : 'en'))
   const [page, setPage] = useState<PageKey>('dashboard')
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [lawQuery, setLawQuery] = useState('')
   const [noticeOpen, setNoticeOpen] = useState(true)
+  const [profileEditorOpen, setProfileEditorOpen] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState('')
+
+  useEffect(() => { let alive = true; void (async () => { const { data } = await supabase.auth.getUser(); const path = data.user?.user_metadata?.avatar_path as string | undefined; if (path) { const { data: signed } = await supabase.storage.from('station-files').createSignedUrl(path, 3600); if (alive) setAvatarUrl(signed?.signedUrl || '') } else if (alive) setAvatarUrl('') })(); return () => { alive = false } }, [profile.id, profile.full_name])
 
   useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
 
@@ -420,7 +499,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
             </div>
           </div>
           <div className="profile-row">
-            <div className="avatar">{initials}</div>
+            <div className="avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : initials}</div>
             <div className="profile-text">
               <strong>{profile.full_name}</strong>
               <span>{profile.role.toUpperCase()}</span>
@@ -430,6 +509,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
         </div>
       </aside>
 
+      {profileEditorOpen && <ProfileEditor profile={profile} isMr={isMr} onClose={() => setProfileEditorOpen(false)} onSaved={p => { onProfileUpdate(p); setAvatarUrl(""); }} />}
       {mobileOpen && <button className="mobile-overlay" onClick={() => setMobileOpen(false)} aria-label="Close navigation"/>}
       <main className="main-area">
         <header className="topbar">
@@ -453,7 +533,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
             <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNoticeOpen(!noticeOpen)}>
               <Bell size={18}/><i/>
             </button>
-            <div className="top-avatar">{initials}</div>
+            <button className="top-avatar profile-trigger" onClick={() => setProfileEditorOpen(true)} aria-label={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"} title={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"}>{avatarUrl ? <img src={avatarUrl} alt="" /> : initials}</button>
           </div>
         </header>
 
