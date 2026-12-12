@@ -26,17 +26,14 @@ This roadmap is intentionally conservative because the current source and deploy
 - Add a leave module only after the approved leave schema, approval chain, and retention rules are agreed.
 - Store circulars/GRs with access-controlled paths, metadata, upload audit history, and safe file-size/type validation.
 - Add search and acknowledgement tracking only when data access and retention rules are approved.
-- Keep confidential case/personnel data out of public static hosting and unapproved AI systems.
+- Keep confidential case/personnel data out of public static hosting and unapproved storage.
 
-## Phase 5 — AI agents
-- Treat the GitHub Pages frontend and AI gateway as separate systems.
-- Verify that the gateway is reachable, validates Supabase sessions and approved profiles, enforces rate limits, and does not log prompts or responses.
-- Add citations/source verification for legal research and label model output as a draft requiring human review.
-- Do not send confidential case, victim, witness, personnel, or investigative data to AI until explicitly approved and secured.
+## Phase 5 — Topic knowledge library
+- Organise circulars, laws, GRs, and training PDFs by administrator-defined topic.
+- Keep uploads restricted to approved administrators and reads restricted to approved accounts.
+- Verify PDF type/size, signed-link expiry, and Storage policies with test accounts.
 
 ## Free-hosting constraints
-- GitHub Pages hosts static frontend assets; it does not run a persistent private AI model or API server.
-- A local Ollama gateway is only available while its host machine and tunnel are running; a temporary tunnel URL may change.
 - Supabase free-tier availability and limits may change. Confirm current terms and quotas before relying on it.
 - A public repository means its source files are public. Never commit service-role keys, passwords, private records, or other secrets.
 
@@ -47,7 +44,7 @@ This roadmap is intentionally conservative because the current source and deploy
 - [ ] RLS and Storage policies are independently reviewed and tested with multiple roles.
 - [ ] Unauthorized users cannot read or modify restricted records.
 - [ ] Backups and restore are tested.
-- [ ] AI gateway is tested from an approved account and denied for unapproved accounts.
-- [ ] Department owner approves hosting, data handling, access, retention, and AI use.
+- [ ] Topic PDF Storage policies are tested with admin, approved non-admin, and unapproved accounts.
+- [ ] Department owner approves hosting, data handling, access, and retention.
 
 This document is a plan, not a claim that these checks have already passed.
