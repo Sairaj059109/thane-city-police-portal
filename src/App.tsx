@@ -697,13 +697,8 @@ function Root() {
   const [profile, setProfile] = useState<OfficerProfile | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
 
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [fullName, setFullName] = useState('')
-  const [rank, setRank] = useState('Police Constable')
-  const [policeStation, setPoliceStation] = useState('Thane City')
-  const [buckleId, setBuckleId] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
@@ -761,37 +756,8 @@ function Root() {
     setSubmitting(true)
 
     try {
-      if (authMode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) setFeedback(error.message)
-      } else {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin
-          }
-        })
-        if (error) {
-          setFeedback(error.message)
-        } else if (data.user) {
-          const { error: insertErr } = await supabase.from('profiles').insert({
-            id: data.user.id,
-            full_name: fullName.trim() || email.split('@')[0],
-            buckle_or_sevarth_id: buckleId.trim() || null,
-            rank,
-            police_station: policeStation,
-            role: 'officer',
-            is_approved: false
-          })
-          if (insertErr) {
-            setFeedback(insertErr.message)
-          } else {
-            setFeedback('Account registered. Check your email if confirmation is required, then wait for Admin approval.')
-            setAuthMode('login')
-          }
-        }
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) setFeedback(error.message)
     } finally {
       setSubmitting(false)
     }
@@ -812,9 +778,6 @@ function Root() {
 .login-box{width:100%;max-width:390px}
 .login-box h1{font:800 24px Manrope,sans-serif;color:var(--navy);margin:0 0 6px}
 .login-box>p{color:var(--muted);font-size:13px;margin:0 0 20px}
-.login-tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:18px}
-.login-tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:10px;color:var(--muted);font-weight:600}
-.login-tabs button[aria-pressed=true]{color:var(--navy);border-bottom-color:var(--blue)}
 .login-box label{display:block;font-size:12px;font-weight:600;margin-bottom:12px}
 .login-box input,.login-box select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--text)}
 .login-box .primary-button{width:100%;font-size:14px;padding:13px;margin-top:6px}
@@ -861,34 +824,13 @@ function Root() {
             </>
           ) : (
             <>
-              <h1>{authMode === 'login' ? 'Officer & Admin Sign In' : 'Officer Registration'}</h1>
-              <p>{authMode === 'login' ? 'Sign in with your registered email and password.' : 'Register an officer account for admin approval.'}</p>
-              <div className="login-tabs">
-                <button aria-pressed={authMode === 'login'} onClick={() => { setAuthMode('login'); setFeedback(null) }}>Sign In</button>
-                <button aria-pressed={authMode === 'signup'} onClick={() => { setAuthMode('signup'); setFeedback(null) }}>Register</button>
-              </div>
+              <h1>Officer &amp; Admin Sign In</h1>
+              <p>Sign in with the email and password given by your administrator.</p>
               <form onSubmit={(e) => void handleAuthSubmit(e)}>
-                {authMode === 'signup' && (
-                  <>
-                    <label>Full Name<input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Officer full name" /></label>
-                    <label>Buckle / Sevarth ID<input value={buckleId} onChange={e => setBuckleId(e.target.value)} placeholder="Optional ID" /></label>
-                    <label>Rank
-                      <select value={rank} onChange={e => setRank(e.target.value)}>
-                        <option>Police Constable</option>
-                        <option>Head Constable</option>
-                        <option>Assistant Sub-Inspector</option>
-                        <option>Sub-Inspector</option>
-                        <option>Inspector</option>
-                        <option>Administrator</option>
-                      </select>
-                    </label>
-                    <label>Police Station / Unit<input value={policeStation} onChange={e => setPoliceStation(e.target.value)} placeholder="Thane City" /></label>
-                  </>
-                )}
                 <label>Email<input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="officer@example.com" /></label>
                 <label>Password<input required type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" /></label>
                 <button className="primary-button" type="submit" disabled={submitting}>
-                  {submitting ? 'Please wait…' : authMode === 'login' ? 'Sign In' : 'Submit Registration'}
+                  {submitting ? 'Please wait…' : 'Sign In'}
                 </button>
               </form>
               {feedback && <div className="auth-msg">{feedback}</div>}
