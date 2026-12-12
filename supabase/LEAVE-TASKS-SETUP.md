@@ -12,7 +12,7 @@ The React UI has been committed, but these two modules require a database migrat
 ## What the migration creates
 
 - `leave_requests`: officers can submit and view their own requests; approved admins can view all requests and approve/reject them.
-- `work_tasks`: approved users can create tasks; creators, assignees, and approved admins can view/update tasks allowed by row-level security.
+- `work_tasks`: approved users can create tasks; creators, assignees, and approved admins can view/update tasks allowed by row-level security. Database triggers prevent officers from changing task ownership/assignment or using another station; station scope must match the officer's profile.
 - Helper functions check that the signed-in account is approved and, for admin operations, has the admin role.
 
 The migration does **not** grant anyone admin status, approve accounts, change existing tables, create station records, or change the existing `station-files` Storage bucket policies.
@@ -21,7 +21,7 @@ The migration does **not** grant anyone admin status, approve accounts, change e
 
 - This is an initial workflow foundation, not a security certification.
 - Review the existing `profiles` policies before use. The helper functions use a fixed `search_path` and are granted only to authenticated users.
-- The task UI currently creates tasks without assigning another user. Assignment UI and audit history are future work.
+- The task UI currently does not assign tasks to another user. Assignment UI and audit history are future work. Officers can update their task status and details, but ownership, assignment, and station scope are protected by database triggers.
 - Leave decisions currently record the reviewer identity but do not store a reviewer note in the UI.
 - File uploads remain dependent on existing Supabase Storage configuration. Verify bucket privacy and object policies before any real document is uploaded.
 - Do not place sensitive operational details in task titles or descriptions.
