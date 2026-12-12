@@ -110,7 +110,7 @@ const SECTIONS: Record<string, string[]> = {
 
 type StoredFile = { name: string; view: string; download: string }
 
-function FileVault({ section }: { section: string }) {
+function FileVault({ section, isMr = false }: { section: string; isMr?: boolean }) {
   const [files, setFiles] = useState<StoredFile[]>([])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -135,26 +135,26 @@ function FileVault({ section }: { section: string }) {
     const file = input.files?.[0]
     if (!file) return
     input.value = ''
-    if (!/\.(pdf|xlsx|xls)$/i.test(file.name)) return setMsg('Only PDF and Excel files are allowed.')
-    if (file.size > 10 * 1024 * 1024) return setMsg('The file must be smaller than 10 MB.')
+    if (!/\.(pdf|xlsx|xls)$/i.test(file.name)) return setMsg(isMr ? 'फक्त PDF आणि Excel फाइल्सना परवानगी आहे.' : 'Only PDF and Excel files are allowed.')
+    if (file.size > 10 * 1024 * 1024) return setMsg(isMr ? 'फाइलचा आकार 10 MB पेक्षा कमी असावा.' : 'The file must be smaller than 10 MB.')
     setBusy(true)
-    setMsg('Uploading…')
+    setMsg(isMr ? 'अपलोड होत आहे…' : 'Uploading…')
     const path = `${section}/${Date.now()}_${file.name.replace(/[^A-Za-z0-9._-]+/g, '_')}`
     const { error } = await bucket().upload(path, file)
     setBusy(false)
-    setMsg(error ? error.message : 'File uploaded.')
+    setMsg(error ? error.message : (isMr ? 'फाइल अपलोड झाली.' : 'File uploaded.'))
     if (!error) await load()
   }
 
   return <section className="panel" style={{ padding: 18 }}>
-    <h2>PDF and Excel files</h2>
+    <h2>{isMr ? 'PDF आणि Excel फाइल्स' : 'PDF and Excel files'}</h2>
     <input type="file" accept=".pdf,.xlsx,.xls" disabled={busy} onChange={e => void upload(e.target)} />
     {msg && <p role="status">{msg}</p>}
-    {!files.length && <p>No files uploaded.</p>}
+    {!files.length && <p>{isMr ? 'अद्याप फाइल अपलोड केलेली नाही.' : 'No files uploaded.'}</p>}
     {files.map(f => <div key={f.name} style={{ borderTop: '1px solid var(--line)', padding: '10px 0', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
       <span style={{ flex: 1, wordBreak: 'break-all' }}>{f.name.replace(/^\d+_/, '')}</span>
-      {/\.pdf$/i.test(f.name) && <a href={f.view} target="_blank" rel="noreferrer">View</a>}
-      <a href={f.download}>Download</a>
+      {/\.pdf$/i.test(f.name) && <a href={f.view} target="_blank" rel="noreferrer">{isMr ? 'पहा' : 'View'}</a>}
+      <a href={f.download}>{isMr ? 'डाउनलोड' : 'Download'}</a>
     </div>)}
   </section>
 }
@@ -177,7 +177,7 @@ function parseCsv(text: string) {
   return rows.filter(r => r.some(x => x.trim()))
 }
 
-function ImportRecords({ userId, types, stations, onDone }: { userId: string; types: string[]; stations: string[]; onDone: () => Promise<void> }) {
+function ImportRecords({ userId, types, stations, onDone, isMr = false }: { userId: string; types: string[]; stations: string[]; onDone: () => Promise<void>; isMr?: boolean }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const template = `type,station,subject,details,status,date
@@ -188,11 +188,11 @@ ${types[0]},Naupada Police Station,Sample subject,"Sample details, made up",Clos
     if (!file) return
     input.value = ''
     const text = (await file.text()).replace(/^\uFEFF/, '')
-    if (text.includes('\uFFFD')) return setMsg('Save the file as "CSV UTF-8" and try again.')
+    if (text.includes('\uFFFD')) return setMsg(isMr ? 'फाइल "CSV UTF-8" स्वरूपात जतन करून पुन्हा प्रयत्न करा.' : 'Save the file as "CSV UTF-8" and try again.')
     const [head, ...body] = parseCsv(text)
     const col = (n: string) => head?.findIndex(h => h.trim().toLowerCase() === n) ?? -1
-    if (['type', 'station', 'subject', 'details'].some(n => col(n) < 0)) return setMsg('The first row needs: type, station, subject, details.')
-    if (!body.length || body.length > 500) return setMsg('A file must have 1 to 500 records.')
+    if (['type', 'station', 'subject', 'details'].some(n => col(n) < 0)) return setMsg(isMr ? 'पहिल्या ओळीत type, station, subject, details ही शीर्षके आवश्यक आहेत.' : 'The first row needs: type, station, subject, details.')
+    if (!body.length || body.length > 500) return setMsg(isMr ? 'फाइलमध्ये 1 ते 500 नोंदी असाव्यात.' : 'A file must have 1 to 500 records.')
     const records = []
     for (let i = 0; i < body.length; i++) {
       const get = (n: string) => (body[i][col(n)] ?? '').trim()
@@ -203,27 +203,27 @@ ${types[0]},Naupada Police Station,Sample subject,"Sample details, made up",Clos
       const date = d ? new Date(Number(d[3]), Number(d[2]) - 1, Number(d[1]), 12) : null
       const badDate = get('date') && (!date || date.getDate() !== Number(d![1]) || date.getMonth() !== Number(d![2]) - 1)
       if (!type || !station || !status || !get('subject') || !get('details') || badDate)
-        return setMsg(`Row ${i + 2} has a wrong type, station, status or date, or an empty field. Nothing was imported.`)
+        return setMsg(isMr ? `ओळ ${i + 2} मध्ये प्रकार, पोलीस ठाणे, स्थिती किंवा तारीख चुकीची आहे अथवा एखादे क्षेत्र रिकामे आहे. कोणतीही नोंद आयात केली नाही.` : `Row ${i + 2} has a wrong type, station, status or date, or an empty field. Nothing was imported.`)
       records.push({ entry_type: type, title: get('subject'), details: get('details'), status, created_by: userId, station, ...(date ? { created_at: date.toISOString() } : {}) })
     }
     setBusy(true)
-    setMsg('Importing…')
+    setMsg(isMr ? 'आयात होत आहे…' : 'Importing…')
     const { error } = await supabase.from('station_records').insert(records, { defaultToNull: false })
     setBusy(false)
-    setMsg(error ? error.message : `${records.length} records imported.`)
+    setMsg(error ? error.message : (isMr ? `${records.length} नोंदी आयात केल्या.` : `${records.length} records imported.`))
     if (!error) await onDone()
   }
 
   return <section className="panel" style={{ padding: 18 }}>
-    <h2>Import old records (admin)</h2>
-    <p>CSV file, up to 500 records. Allowed types: {types.join(', ')}.</p>
-    <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + template)}`} download="records-template.csv">Download template</a></p>
+    <h2>{isMr ? 'जुन्या नोंदी आयात करा (प्रशासक)' : 'Import old records (admin)'}</h2>
+    <p>{isMr ? 'CSV फाइल, जास्तीत जास्त 500 नोंदी. परवानगी असलेले प्रकार: ' : 'CSV file, up to 500 records. Allowed types: '}{types.join(', ')}.</p>
+    <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + template)}`} download="records-template.csv">{isMr ? 'नमुना डाउनलोड करा' : 'Download template'}</a></p>
     <input type="file" accept=".csv" disabled={busy} onChange={e => void run(e.target)} />
     {msg && <p role="status">{msg}</p>}
   </section>
 }
 
-function StationRegister({ userId, section, canImport }: { userId: string; section: string; canImport: boolean }) {
+function StationRegister({ userId, section, canImport, isMr = false }: { userId: string; section: string; canImport: boolean; isMr?: boolean }) {
   const TYPES = SECTIONS[section]
   const [rows, setRows] = useState<Entry[]>([])
   const [type, setType] = useState(TYPES[0])
@@ -274,38 +274,38 @@ function StationRegister({ userId, section, canImport }: { userId: string; secti
 
   return <div className="page-stack">
     <section className="panel" style={{ padding: 18 }}>
-      <h2>New entry</h2>
-      <p>Test with made-up details until your department approves real data.</p>
+      <h2>{isMr ? 'नवीन नोंद' : 'New entry'}</h2>
+      <p>{isMr ? 'विभागाकडून वास्तविक माहितीला मंजुरी मिळेपर्यंत काल्पनिक माहिती वापरा.' : 'Test with made-up details until your department approves real data.'}</p>
       <form onSubmit={e => void save(e)}>
-        <label>Type<select value={type} onChange={e => setType(e.target.value)} style={box}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
-        <label>Police station<select required value={station} onChange={e => setStation(e.target.value)} style={box}>
-          <option value="">Select police station</option>
+        <label>{isMr ? 'प्रकार' : 'Type'}<select value={type} onChange={e => setType(e.target.value)} style={box}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>{isMr ? 'पोलीस ठाणे' : 'Police station'}<select required value={station} onChange={e => setStation(e.target.value)} style={box}>
+          <option value="">{isMr ? 'पोलीस ठाणे निवडा' : 'Select police station'}</option>
           {[...new Set(stations.map(x => x.zone))].map(z => <optgroup key={z} label={z}>{stations.filter(x => x.zone === z).map(x => <option key={x.name}>{x.name}</option>)}</optgroup>)}
         </select></label>
-        <label>Subject<input required maxLength={150} value={title} onChange={e => setTitle(e.target.value)} style={box} /></label>
-        <label>Details<textarea required rows={4} value={details} onChange={e => setDetails(e.target.value)} style={box} /></label>
-        <button className="primary-button" disabled={busy}>{busy ? 'Saving…' : 'Save entry'}</button>
+        <label>{isMr ? 'विषय' : 'Subject'}<input required maxLength={150} value={title} onChange={e => setTitle(e.target.value)} style={box} /></label>
+        <label>{isMr ? 'तपशील' : 'Details'}<textarea required rows={4} value={details} onChange={e => setDetails(e.target.value)} style={box} /></label>
+        <button className="primary-button" disabled={busy}>{busy ? (isMr ? 'जतन होत आहे…' : 'Saving…') : (isMr ? 'नोंद जतन करा' : 'Save entry')}</button>
       </form>
       {msg && <p role="status">{msg}</p>}
     </section>
     <section className="panel" style={{ padding: 18 }}>
-      <h2>Track entries</h2>
-      <input placeholder="Search number, station, type, subject or status" value={find} onChange={e => setFind(e.target.value)} style={box} />
-      {!shown.length && <p>No entries found.</p>}
+      <h2>{isMr ? 'नोंदींचा मागोवा' : 'Track entries'}</h2>
+      <input placeholder={isMr ? 'क्रमांक, पोलीस ठाणे, प्रकार, विषय किंवा स्थिती शोधा' : 'Search number, station, type, subject or status'} value={find} onChange={e => setFind(e.target.value)} style={box} />
+      {!shown.length && <p>{isMr ? 'कोणतीही नोंद सापडली नाही.' : 'No entries found.'}</p>}
       {shown.map(r => <div key={r.id} style={{ borderTop: '1px solid var(--line)', padding: '12px 0' }}>
         <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
-        <small>{r.station ?? 'No station'} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
+        <small>{r.station ?? (isMr ? 'पोलीस ठाणे नाही' : 'No station')} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
         <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
       </div>)}
     </section>
-    {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} />}
-    <FileVault section={section} />
+    {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} isMr={isMr} />}
+    <FileVault section={section} isMr={isMr} />
   </div>
 }
 
 function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSignOut: () => Promise<void> }) {
-  const [lang, setLang] = useState<Lang>('en')
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('tcp-portal-language') === 'mr' ? 'mr' : 'en'))
   const [page, setPage] = useState<PageKey>('dashboard')
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -314,6 +314,8 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
   const [selectedAgents, setSelectedAgents] = useState(['Legal research', 'Procedure review'])
   const [aiResult, setAiResult] = useState(false)
   const [noticeOpen, setNoticeOpen] = useState(true)
+
+  useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
 
   const t = copy[lang]
   const isMr = lang === 'mr'
@@ -358,7 +360,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
         <div className="brand">
           <div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div>
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
-          <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
+          <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}><X size={18}/></button>
         </div>
         <div className="demo-flag"><span className="pulse-dot"/>{t.badge}</div>
         <div className="sidebar-label">{isMr ? 'मुख्य मेनू' : 'WORKSPACE'}</div>
@@ -410,7 +412,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu size={20}/></button>
+            <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}><Menu size={20}/></button>
             <div className="breadcrumb">
               <span>{t.command}</span>
               <span className="crumb-slash">/</span>
@@ -423,7 +425,7 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search}/>
               <kbd>⌕</kbd>
             </label>
-            <button className="language-button" onClick={() => setLang(lang === 'en' ? 'mr' : 'en')} title="Switch language">
+            <button className="language-button" onClick={() => setLang(lang === 'en' ? 'mr' : 'en')} title={lang === 'en' ? 'Switch to Marathi' : 'Switch to English'}>
               <Languages size={16}/><span>{lang === 'en' ? 'मराठी' : 'English'}</span>
             </button>
             <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNoticeOpen(!noticeOpen)}>
@@ -462,10 +464,10 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
               go={go}
             />
           )}
-          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} />}
+          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'ai' && <AiPage isMr={isMr} />}
-          {page === 'documents' && <FileVault section="documents" />}
+          {page === 'documents' && <FileVault section="documents" isMr={isMr} />}
           {page === 'documents' && (
             <GenericPage
               isMr={isMr}
@@ -634,12 +636,12 @@ function LawPage({ isMr, query, setQuery, records }: any) {
 function AiPage({ isMr }: { isMr: boolean }) {
   type ChatMessage = { role: 'user' | 'assistant'; content: string; agent?: string }
   const agentList = [
-    { name: 'Legal research', mr: 'कायदेशीर संशोधन', desc: 'Issues and possible provisions', icon: Scale },
-    { name: 'Procedure review', mr: 'प्रक्रिया पुनरावलोकन', desc: 'Safeguards and missing facts', icon: ClipboardCheck },
-    { name: 'Case-law search', mr: 'न्यायनिर्णय शोध', desc: 'Research plan; no fabricated citations', icon: BookOpen },
-    { name: 'Investigation checklist', mr: 'तपास यादी', desc: 'Evidence-led task planning', icon: FileSearch },
-    { name: 'Drafting assistant', mr: 'मसुदा सहाय्यक', desc: 'Neutral drafts and templates', icon: FileText },
-    { name: 'Independent reviewer', mr: 'स्वतंत्र पुनरावलोकक', desc: 'Assumptions and alternative explanations', icon: ShieldCheck }
+    { name: 'Legal research', mr: 'कायदेशीर संशोधन', desc: isMr ? 'कायदेशीर मुद्दे व संभाव्य तरतुदी' : 'Issues and possible provisions', icon: Scale },
+    { name: 'Procedure review', mr: 'प्रक्रिया पुनरावलोकन', desc: isMr ? 'सुरक्षा उपाय व अपूर्ण तथ्ये' : 'Safeguards and missing facts', icon: ClipboardCheck },
+    { name: 'Case-law search', mr: 'न्यायनिर्णय शोध', desc: isMr ? 'संशोधन योजना; बनावट संदर्भ नाहीत' : 'Research plan; no fabricated citations', icon: BookOpen },
+    { name: 'Investigation checklist', mr: 'तपास यादी', desc: isMr ? 'पुराव्यावर आधारित कामाचे नियोजन' : 'Evidence-led task planning', icon: FileSearch },
+    { name: 'Drafting assistant', mr: 'मसुदा सहाय्यक', desc: isMr ? 'तटस्थ मसुदे व नमुने' : 'Neutral drafts and templates', icon: FileText },
+    { name: 'Independent reviewer', mr: 'स्वतंत्र पुनरावलोकक', desc: isMr ? 'गृहितके व पर्यायी स्पष्टीकरणे' : 'Assumptions and alternative explanations', icon: ShieldCheck }
   ]
   const [prompt, setPrompt] = useState('')
   const [selected, setSelected] = useState<string[]>(['Legal research', 'Procedure review'])
@@ -653,8 +655,8 @@ function AiPage({ isMr }: { isMr: boolean }) {
     const controller = new AbortController()
     fetch(apiBase + '/api/health', { signal: controller.signal })
       .then(r => r.ok ? r.json() : Promise.reject(new Error('AI gateway unavailable')))
-      .then(d => setModel(d.model ? 'Local model: ' + d.model : 'Local AI gateway connected'))
-      .catch(() => setModel('AI gateway not reachable'))
+      .then(d => setModel(d.model ? (isMr ? 'स्थानिक मॉडेल: ' : 'Local model: ') + d.model : (isMr ? 'स्थानिक AI गेटवे जोडलेले' : 'Local AI gateway connected')))
+      .catch(() => setModel(isMr ? 'AI गेटवे उपलब्ध नाही' : 'AI gateway not reachable'))
     return () => controller.abort()
   }, [apiBase])
 
@@ -691,7 +693,7 @@ function AiPage({ isMr }: { isMr: boolean }) {
           agent: agent === 'general' ? 'General assistant' : agent,
           content: data.answer
         }])
-        if (data.model) setModel('Local model: ' + data.model)
+        if (data.model) setModel((isMr ? 'स्थानिक मॉडेल: ' : 'Local model: ') + data.model)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'AI request failed.')
@@ -705,11 +707,11 @@ function AiPage({ isMr }: { isMr: boolean }) {
       <div className="ai-intro">
         <div className="ai-intro-icon"><Bot size={27}/></div>
         <div>
-          <span className="eyebrow">AI AGENT CENTRE</span>
+          <span className="eyebrow">{isMr ? 'AI एजंट केंद्र' : 'AI AGENT CENTRE'}</span>
           <h2>{isMr ? 'खाजगी स्थानिक AI कार्यक्षेत्र' : 'Private local AI workspace'}</h2>
           <p>{isMr ? 'Ollama द्वारे स्थानिक मॉडेल; निवडलेले एजंट प्रश्नाचे उत्तर देतील.' : 'Ask a question and run it through one or more local AI agents.'}</p>
         </div>
-        <span className="coming-chip">{model.includes('not reachable') ? 'OFFLINE' : 'LOCAL AI'}</span>
+        <span className="coming-chip">{model.toLowerCase().includes('not reachable') || model.includes('उपलब्ध नाही') ? (isMr ? 'ऑफलाइन' : 'OFFLINE') : (isMr ? 'स्थानिक AI' : 'LOCAL AI')}</span>
       </div>
       <div className="integration-warning">
         <Shield size={20}/>
@@ -763,7 +765,7 @@ function AiPage({ isMr }: { isMr: boolean }) {
           </form>
         </section>
       </div>
-      <p className="fine-print">AI responses can be wrong. Verify legal provisions and judgments against official current sources. This prototype is not an official government system and is not approved for operational decisions.</p>
+      <p className="fine-print">{isMr ? 'AI ची उत्तरे चुकीची असू शकतात. कायदेशीर तरतुदी व न्यायनिर्णय अधिकृत अद्ययावत स्रोतांवरून तपासा. हा नमुना अधिकृत शासकीय प्रणाली नाही आणि कार्यवाहीच्या निर्णयांसाठी मंजूर नाही.' : 'AI responses can be wrong. Verify legal provisions and judgments against official current sources. This prototype is not an official government system and is not approved for operational decisions.'}</p>
     </div>
   )
 }
@@ -789,9 +791,9 @@ function GenericPage({ isMr, icon: Icon, title, intro, rows }: any) {
 
 function IntegrationsPage({ isMr }: any) {
   const items = [
-    { name: 'CCTNS', desc: isMr ? 'अधिकृत प्रवेश व इंटरफेस आवश्यक.' : 'Official authorisation and interface required.', status: 'Official portal', icon: Database },
+    { name: 'CCTNS', desc: isMr ? 'अधिकृत प्रवेश व इंटरफेस आवश्यक.' : 'Official authorisation and interface required.', status: isMr ? 'अधिकृत पोर्टल' : 'Official portal', icon: Database },
     { name: 'ICJS', desc: isMr ? 'अधिकृत मंजुरी व इंटरफेस आवश्यक.' : 'Official approval and interface required.', status: 'Official portal', icon: Plug },
-    { name: 'India Code', desc: isMr ? 'अधिकृत कायदे संकेतस्थळाचा दुवा.' : 'Official legislation portal.', status: 'External link', icon: Scale },
+    { name: 'India Code', desc: isMr ? 'अधिकृत कायदे संकेतस्थळाचा दुवा.' : 'Official legislation portal.', status: isMr ? 'बाह्य दुवा' : 'External link', icon: Scale },
     { name: 'Supreme Court / Bombay High Court', desc: isMr ? 'अधिकृत न्यायनिर्णय शोध दुवे.' : 'Official judgment research portals.', status: 'External link', icon: Gavel }
   ]
   return (
