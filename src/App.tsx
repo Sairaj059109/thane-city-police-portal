@@ -463,7 +463,6 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
           <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}><X size={18}/></button>
         </div>
-        <div className="demo-flag"><span className="pulse-dot"/>{t.badge}</div>
         <div className="sidebar-label">{isMr ? 'मुख्य मेनू' : 'WORKSPACE'}</div>
         <nav className="nav-list">
           {(['MAIN', 'OPERATIONS', 'INTELLIGENCE', 'ADMINISTRATION'] as const).map(group => {
