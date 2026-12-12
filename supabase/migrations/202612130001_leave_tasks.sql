@@ -138,8 +138,10 @@ begin
     if new.created_by <> auth.uid() or new.status <> 'Open' then
       raise exception 'Tasks must be created by the signed-in user in Open status';
     end if;
-    if not public.portal_user_is_admin() and (new.assigned_to is not null or new.station is not null) then
-      raise exception 'Only an approved administrator may assign tasks or set station scope';
+    if not public.portal_user_is_admin() and (new.assigned_to is not null or (new.station is not null and not exists (
+      select 1 from public.profiles p where p.id = auth.uid() and p.police_station = new.station
+    ))) then
+      raise exception 'Only an approved administrator may assign tasks; officers may use only their own profile station';
     end if;
     new.updated_at := now();
     return new;
