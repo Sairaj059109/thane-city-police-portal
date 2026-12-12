@@ -113,6 +113,25 @@ const SECTIONS: Record<string, string[]> = {
 
 type StoredFile = { name: string; view: string; download: string }
 
+function AppleFilePicker({ id, accept, disabled = false, label, hint, onSelect }: {
+  id: string; accept: string; disabled?: boolean; label: string; hint: string;
+  onSelect: (input: HTMLInputElement) => void;
+}) {
+  const [fileName, setFileName] = useState('')
+  return <div className="apple-file-picker">
+    <input className="apple-file-input" id={id} type="file" accept={accept} disabled={disabled}
+      onChange={e => { const input = e.target; setFileName(input.files?.[0]?.name ?? ''); onSelect(input) }} />
+    <label className={`apple-file-dropzone${disabled ? ' is-disabled' : ''}`} htmlFor={id}>
+      <span className="apple-file-symbol"><FileText size={22} /></span>
+      <span className="apple-file-copy">
+        <strong>{disabled ? (label.toLowerCase().includes('csv') ? 'Importing…' : 'Uploading…') : label}</strong>
+        <small>{fileName || hint}</small>
+      </span>
+      <span className="apple-file-button">{fileName ? 'Choose another' : 'Choose file'}</span>
+    </label>
+  </div>
+}
+
 function FileVault({ section, isMr = false }: { section: string; isMr?: boolean }) {
   const [files, setFiles] = useState<StoredFile[]>([])
   const [msg, setMsg] = useState('')
@@ -151,7 +170,7 @@ function FileVault({ section, isMr = false }: { section: string; isMr?: boolean 
 
   return <section className="panel" style={{ padding: 18 }}>
     <h2>{isMr ? 'PDF आणि Excel फाइल्स' : 'PDF and Excel files'}</h2>
-    <input type="file" accept=".pdf,.xlsx,.xls" disabled={busy} onChange={e => void upload(e.target)} />
+    <AppleFilePicker id={`vault-file-${section}`} accept=".pdf,.xlsx,.xls" disabled={busy} label={isMr ? "फाइल निवडा" : "Choose a file"} hint={isMr ? "PDF किंवा Excel • कमाल 10 MB" : "PDF or Excel • up to 10 MB"} onSelect={input => void upload(input)} />
     {msg && <p role="status">{msg}</p>}
     {!files.length && <p>{isMr ? 'अद्याप फाइल अपलोड केलेली नाही.' : 'No files uploaded.'}</p>}
     {files.map(f => <div key={f.name} style={{ borderTop: '1px solid var(--line)', padding: '10px 0', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
@@ -221,7 +240,7 @@ function ImportRecords({ userId, types, stations, onDone, isMr = false }: { user
     <h2>{isMr ? 'जुन्या नोंदी आयात करा (प्रशासक)' : 'Import old records (admin)'}</h2>
     <p>{isMr ? 'CSV फाइल, जास्तीत जास्त 500 नोंदी. परवानगी असलेले प्रकार: ' : 'CSV file, up to 500 records. Allowed types: '}{types.join(', ')}.</p>
     <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + template)}`} download="records-template.csv">{isMr ? 'नमुना डाउनलोड करा' : 'Download template'}</a></p>
-    <input type="file" accept=".csv" disabled={busy} onChange={e => void run(e.target)} />
+    <AppleFilePicker id="records-import-file" accept=".csv" disabled={busy} label={isMr ? "CSV फाइल निवडा" : "Choose a CSV file"} hint={isMr ? "CSV फाइल • कमाल 500 नोंदी" : "CSV file • up to 500 records"} onSelect={input => void run(input)} />
     {msg && <p role="status">{msg}</p>}
   </section>
 }
@@ -628,7 +647,7 @@ function TopicPdfLibrary({ isMr, isAdmin }: { isMr: boolean; isAdmin: boolean })
  const upload=async(el:HTMLInputElement)=>{const f=el.files?.[0];el.value='';if(!f)return;const t=topic.trim().replace(/[^\p{L}\p{N} -]+/gu,'').replace(/\s+/g,' ').slice(0,80);if(!t){setMessage(isMr?'विषयाचे नाव लिहा.':'Enter a topic first.');return}if(!f.name.toLowerCase().endsWith('.pdf')||(f.type&&f.type!=='application/pdf')){setMessage(isMr?'फक्त PDF फाइल स्वीकारली जाते.':'PDF files only.');return}if(f.size>20*1024*1024){setMessage(isMr?'फाइल कमाल 20 MB असावी.':'File must be 20 MB or smaller.');return}setBusy(true);const name=f.name.replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-120);const {error}=await storage().upload('topic-pdfs/'+t.toLowerCase().replace(/\s+/g,'-')+'__'+Date.now()+'__'+name,f,{contentType:'application/pdf',upsert:false});setBusy(false);if(error){setMessage(isMr?'अपलोड अयशस्वी. Storage परवानग्या तपासा.':'Upload failed. Check Storage policies.');return}setMessage(isMr?'PDF अपलोड झाला.':'PDF uploaded.');setTopic('');await load()}
  const visible=docs.filter(d=>(d.topic+' '+d.name).toLowerCase().includes(search.toLowerCase()))
  return <div className="page-stack"><div className="integration-warning"><FileText size={20}/><div><strong>{isMr?'विषयानुसार PDF ज्ञानसंग्रह':'Topic-based PDF knowledge library'}</strong><p>{isMr?'Indus Knowledge च्या संदर्भाप्रमाणे विषयवार दस्तऐवज संग्रह. AI चॅट नाही.':'Inspired by Indus Knowledge: a searchable PDF library, not an AI chat.'}</p></div></div>
- {isAdmin&&<section className="panel" style={{padding:18}}><h2>{isMr?'विषयासाठी PDF अपलोड करा':'Upload a topic PDF'}</h2><label className="field-label" htmlFor="topic-name">{isMr?'विषयाचे नाव':'Topic name'}</label><input id="topic-name" value={topic} onChange={e=>setTopic(e.target.value)} maxLength={80} placeholder={isMr?'कायदे, परिपत्रके, प्रशिक्षण…':'Laws, circulars, training…'}/><div style={{marginTop:12}}><label className="field-label" htmlFor="topic-file">{isMr?'PDF फाइल':'PDF file'}</label><input id="topic-file" type="file" accept=".pdf,application/pdf" disabled={busy} onChange={e=>void upload(e.target)}/></div><p className="fine-print">{isMr?'फक्त PDF • कमाल 20 MB.':'PDF only • maximum 20 MB.'}</p>{message&&<p role="status">{message}</p>}</section>}
+ {isAdmin&&<section className="panel" style={{padding:18}}><h2>{isMr?'विषयासाठी PDF अपलोड करा':'Upload a topic PDF'}</h2><label className="field-label" htmlFor="topic-name">{isMr?'विषयाचे नाव':'Topic name'}</label><input id="topic-name" value={topic} onChange={e=>setTopic(e.target.value)} maxLength={80} placeholder={isMr?'कायदे, परिपत्रके, प्रशिक्षण…':'Laws, circulars, training…'}/><div style={{marginTop:12}}><label className="field-label" htmlFor="topic-file">{isMr?'PDF फाइल':'PDF file'}</label><AppleFilePicker id="topic-file" accept=".pdf,application/pdf" disabled={busy} label={isMr ? "PDF फाइल निवडा" : "Choose a PDF file"} hint={isMr ? "PDF • कमाल 20 MB" : "PDF • up to 20 MB"} onSelect={input=>void upload(input)} /></div><p className="fine-print">{isMr?'फक्त PDF • कमाल 20 MB.':'PDF only • maximum 20 MB.'}</p>{message&&<p role="status">{message}</p>}</section>}
  {!isAdmin&&message&&<p role="status">{message}</p>}
  <section className="panel" style={{padding:18}}><div className="panel-heading"><div><h2>{isMr?'विषय आणि दस्तऐवज':'Topics and documents'}</h2><p>{visible.length} {isMr?'दस्तऐवज':'documents'}</p></div><button className="outline-button" onClick={()=>void load()}>{isMr?'रीफ्रेश':'Refresh'}</button></div><input aria-label={isMr?'विषय शोधा':'Search topics'} value={search} onChange={e=>setSearch(e.target.value)} placeholder={isMr?'विषय किंवा फाइल शोधा…':'Search topics or filenames…'}/>{!visible.length?<p style={{padding:24}}>{isMr?'अद्याप PDF नाहीत. प्रशासकाने PDF अपलोड करावा.':'No PDFs yet. An administrator can upload one.'}</p>:<div className="activity-list">{visible.map(d=><div className="activity-row" key={d.path}><div className="activity-icon"><FileText size={17}/></div><div className="activity-main"><strong>{d.name}</strong><span>{isMr?'विषय':'Topic'}: {d.topic}</span></div><a className="text-button" href={d.url} target="_blank" rel="noreferrer">{isMr?'PDF उघडा':'Open PDF'} <ExternalLink size={13}/></a></div>)}</div>}<p className="fine-print">{isMr?'दुवे 1 तासाने कालबाह्य होतात. Storage policies योग्य असणे आवश्यक आहे.':'Links expire after one hour. Storage policies must be configured.'}</p></section></div>
 }
