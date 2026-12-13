@@ -99,7 +99,7 @@ const laws = [
   { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', pdf: 'Maharashtra Police Act, 1951.pdf' }
 ]
 
-type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null }
+type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null; created_by?: string }
 type Station = { name: string; zone: string }
 const STATUSES = ['Received', 'Under inquiry', 'Investigation', 'Closed']
 const SECTIONS: Record<string, string[]> = {
@@ -329,6 +329,20 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
     await load()
   }
 
+  const deleteEntry = async (r: Entry) => {
+    const label = `TCP-${String(r.id).padStart(6, '0')} · ${r.entry_type} · ${r.title}`
+    const confirmed = window.confirm(isMr ? `ही नोंद कायमची हटवायची का? ${label}` : `Permanently delete this entry? ${label}`)
+    if (!confirmed) return
+    setBusy(true)
+    setMsg(isMr ? 'नोंद हटवत आहे…' : 'Deleting entry…')
+    const { data, error } = await supabase.from('station_records').delete().eq('id', r.id).select('id')
+    setBusy(false)
+    if (error) { setMsg(error.message); return }
+    if (!data?.length) { setMsg(isMr ? 'नोंद हटवता आली नाही. फक्त नोंद तयार करणारा किंवा प्रशासक हटवू शकतो.' : 'Entry was not deleted. Only its creator or an admin may delete it.'); return }
+    setMsg(isMr ? `${label} हटवली.` : `${label} deleted.`)
+    await load()
+  }
+
   const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status} ${r.station ?? ''}`.toLowerCase().includes(find.toLowerCase()))
   const box = { display: 'block', width: '100%', margin: '4px 0 12px', padding: 10, border: '1px solid var(--line)', borderRadius: 7 }
 
@@ -356,7 +370,10 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
         <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
         <small>{r.station ?? (isMr ? 'पोलीस ठाणे नाही' : 'No station')} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
-        <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
+        <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginTop:8}}>
+          <select aria-label="Status" value={r.status} disabled={busy} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
+          {(canImport || r.created_by === userId) && <button type="button" className="outline-button small" disabled={busy} onClick={() => void deleteEntry(r)} style={{color:'#dc2626',borderColor:'#dc2626'}}><X size={14}/>{isMr ? 'नोंद हटवा' : 'Delete entry'}</button>}
+        </div>
       </div>)}
     </section>
     {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} isMr={isMr} />}
