@@ -178,7 +178,14 @@ Deno.serve(async req => {
     }
     return json({ error:"Unknown action." },400);
   } catch (e) {
-    console.error("user-ai-connections error", e instanceof Error ? e.message : "unknown");
-    return json({ error: e instanceof Error ? e.message : "Request failed." },500);
+    // Log diagnostic details server-side without returning database/provider internals to the browser.
+    let diagnostic = "Unknown thrown value";
+    if (e instanceof Error) {
+      diagnostic = e.stack || e.message;
+    } else {
+      try { diagnostic = JSON.stringify(e); } catch { diagnostic = String(e); }
+    }
+    console.error("user-ai-connections error:", diagnostic);
+    return json({ error: "The AI connection request failed. Check the Supabase function logs for the diagnostic detail." },500);
   }
 });
