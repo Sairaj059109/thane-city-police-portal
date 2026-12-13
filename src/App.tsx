@@ -309,6 +309,18 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
   }
   useEffect(() => { void load() }, [])
 
+  // Keep the Operations register in sync when entries are deleted or changed
+  // from another tab/device, not only after this component's own actions.
+  useEffect(() => {
+    const channel = supabase.channel(`station-register-${section}-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, (payload: any) => {
+        const record = (payload.new || payload.old) as Entry | undefined
+        if (!record || TYPES.includes(record.entry_type)) void load()
+      })
+      .subscribe()
+    return () => { void supabase.removeChannel(channel) }
+  }, [section, userId])
+
   const save = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
@@ -339,6 +351,9 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
     setBusy(false)
     if (error) { setMsg(error.message); return }
     if (!data?.length) { setMsg(isMr ? 'नोंद हटवता आली नाही. फक्त नोंद तयार करणारा किंवा प्रशासक हटवू शकतो.' : 'Entry was not deleted. Only its creator or an admin may delete it.'); return }
+    // Remove the row immediately after the server confirms deletion so a
+    // transient refresh/read error cannot leave a deleted entry on screen.
+    setRows(current => current.filter(entry => entry.id !== r.id))
     setMsg(isMr ? `${label} हटवली.` : `${label} deleted.`)
     await load()
   }
