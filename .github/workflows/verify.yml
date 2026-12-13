@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npx tsc -b
+      - name: Validate local AI gateway JavaScript syntax
+        run: node --check local-ai-gateway/server.mjs
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
