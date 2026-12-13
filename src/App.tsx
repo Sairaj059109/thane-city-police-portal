@@ -1156,9 +1156,6 @@ function IntegrationsPage({ isMr }: any) {
     { id:'gemini', name:'Google Gemini', url:'https://aistudio.google.com/apikey', desc:'Gemini API key; hosted cloud AI.', icon:Sparkles, oauth:'Google OAuth is not configured for this app; use an API key.' },
     { id:'groq', name:'GroqCloud', url:'https://console.groq.com/keys', desc:'Hosted models; API key and provider limits apply.', icon:Zap, oauth:'API key only in this implementation.' },
     { id:'openrouter', name:'OpenRouter', url:'https://openrouter.ai/settings/keys', desc:'Selected free models may be available; model limits vary.', icon:Bot, oauth:'API key only in this implementation.' },
-    { id:'cohere', name:'Cohere', url:'https://dashboard.cohere.com/api-keys', desc:'API access and limits depend on account plan.', icon:BrainCircuit, oauth:'API key only; live test not enabled yet.' },
-    { id:'openai', name:'OpenAI API', url:'https://platform.openai.com/api-keys', desc:'API billing is separate from ChatGPT subscriptions.', icon:Bot, oauth:'ChatGPT login OAuth is not enabled; use an API key.' },
-    { id:'anthropic', name:'Anthropic Claude API', url:'https://console.anthropic.com/settings/keys', desc:'API access and billing depend on the provider account.', icon:Sparkles, oauth:'Claude consumer login is not an API connection; use an API key.' },
   ]
   const [connections,setConnections] = useState<string[]>([])
   const [apiKeys,setApiKeys] = useState<Record<string,string>>({})
