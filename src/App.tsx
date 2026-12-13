@@ -1305,20 +1305,30 @@ function Root() {
   }
 
   const loginCss = `
-.login{min-height:100vh;display:grid;grid-template-columns:1fr 1fr}
-.login-side{background:var(--navy);color:#d9e6f4;padding:48px;display:flex;flex-direction:column;justify-content:space-between;gap:28px}
-.login-side .brand{padding:0;border:0;height:auto}
-.login-side h2{font:800 34px/1.25 Manrope,sans-serif;color:#fff;margin:0;max-width:14ch}
-.login-side p{margin:0;font-size:13px;color:#91a9c1}
-.login-main{display:grid;place-items:center;padding:32px 20px}
-.login-box{width:100%;max-width:390px}
-.login-box h1{font:800 24px Manrope,sans-serif;color:var(--navy);margin:0 0 6px}
-.login-box>p{color:var(--muted);font-size:13px;margin:0 0 20px}
-.login-box label{display:block;font-size:12px;font-weight:600;margin-bottom:12px}
-.login-box input,.login-box select{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--text)}
-.login-box .primary-button{width:100%;font-size:14px;padding:13px;margin-top:6px}
-.auth-msg{margin-top:12px;font-size:12.5px;color:var(--navy);background:#eef4fb;padding:10px 12px;border-radius:7px}
-@media(max-width:760px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-side{padding:24px 20px}.login-side h2{font-size:22px;max-width:none}}
+.login{--login-bg:#f3f6fb;--login-card:#fff;--login-text:#172d43;--login-muted:#718096;--login-border:#e2e8f0;min-height:100vh;display:grid;grid-template-columns:minmax(300px,.88fr) 1.12fr;background:var(--login-bg);color:var(--login-text);font-family:'DM Sans','Noto Sans Devanagari',sans-serif}
+.login-side{background:radial-gradient(ellipse at 15% 15%,#2a5680 0,transparent 42%),linear-gradient(145deg,#102b46 0%,#173c60 58%,#214d70 100%);color:#d9e6f4;padding:clamp(28px,5vw,68px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;position:relative;overflow:hidden}
+.login-side:after{content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-190px;bottom:-160px;box-shadow:0 0 0 36px rgba(255,255,255,.025),0 0 0 72px rgba(255,255,255,.02);pointer-events:none}
+.login-side .brand{padding:0;border:0;height:auto;position:relative;z-index:1}
+.login-side h2{font:800 clamp(27px,3vw,40px)/1.2 Manrope,'Noto Sans Devanagari',sans-serif;color:#fff;margin:0;max-width:15ch;letter-spacing:-.7px;position:relative;z-index:1}
+.login-side p{margin:0;font-size:13px;line-height:1.7;color:#b4c8dc;max-width:38ch;position:relative;z-index:1}
+.login-side .login-security{display:flex;align-items:center;gap:9px;font-size:11px;color:#c4d6e8;letter-spacing:.15px;position:relative;z-index:1}
+.login-main{display:grid;place-items:center;padding:clamp(24px,5vw,64px) 24px;background:var(--login-bg)}
+.login-box{width:100%;max-width:430px;background:var(--login-card);border:1px solid var(--login-border);border-radius:24px;padding:clamp(24px,4vw,42px);box-shadow:0 24px 70px rgba(25,48,75,.09)}
+.login-box .language-button{margin-left:auto;margin-bottom:30px;height:36px;border:1px solid var(--login-border);background:var(--login-card);color:var(--login-text);border-radius:11px;padding:0 12px}
+.login-box h1{font:800 26px/1.25 Manrope,'Noto Sans Devanagari',sans-serif;color:var(--login-text);margin:0 0 9px;letter-spacing:-.5px}
+.login-box>p{color:var(--login-muted);font-size:13px;line-height:1.7;margin:0 0 25px}
+.login-box label{display:block;font-size:12px;font-weight:700;color:var(--login-text);margin-bottom:17px}
+.login-box input,.login-box select{display:block;width:100%;margin-top:8px;padding:13px 14px;border:1px solid var(--login-border);border-radius:11px;background:var(--login-card);color:var(--login-text);transition:border-color .15s,box-shadow .15s}
+.login-box input::placeholder{color:#9aa8b8}
+.login-box input:focus{outline:none;border-color:#4386e8;box-shadow:0 0 0 4px rgba(67,134,232,.14)}
+.login-box .primary-button{width:100%;font-size:14px;padding:14px;margin-top:5px;border-radius:11px;min-height:48px}
+.login-box .primary-button:disabled{opacity:.65;cursor:wait}
+.login-box .auth-msg{margin-top:16px;font-size:12.5px;line-height:1.65;color:var(--login-text);background:color-mix(in srgb,#3b82f6 9%,var(--login-card));border:1px solid color-mix(in srgb,#3b82f6 18%,var(--login-border));padding:12px 14px;border-radius:11px;overflow-wrap:anywhere}
+.login-box form{margin:0}
+.login-box code{overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){.login{--login-bg:#0b1220;--login-card:#121d2d;--login-text:#edf3fb;--login-muted:#a0afc2;--login-border:#29384c}.login-box{box-shadow:0 24px 70px rgba(0,0,0,.28)}.login-box input::placeholder{color:#718198}.login-box .auth-msg{color:#e3edf9;background:#1a2c43;border-color:#2b4667}.login-box .language-button{color:#edf3fb}}
+@media(max-width:760px){.login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.login-side{padding:24px 22px;min-height:240px;gap:25px}.login-side h2{font-size:25px;max-width:none}.login-side .login-security{display:none}.login-main{padding:24px 16px 32px}.login-box{max-width:500px;border-radius:20px;padding:24px}.login-box .language-button{margin-bottom:24px}}
+@media(max-width:380px){.login-box{padding:20px}.login-box h1{font-size:23px}}
 `
 
   if (sessionLoading || (userId && !profile && loadedFor !== userId)) {
@@ -1344,6 +1354,7 @@ function Root() {
         </div>
         <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
         <p>{loginMr ? 'अधिकृत अधिकारी व प्रशासकांसाठी प्रमाणित प्रवेश.' : 'Authenticated access via Supabase for authorised officers and administrators.'}</p>
+        <div className="login-security"><ShieldCheck size={16}/><span>{loginMr ? 'सुरक्षित प्रवेश • प्रशासक मंजुरी आवश्यक' : 'Secure access • administrator approval required'}</span></div>
       </section>
 
       <section className="login-main">
