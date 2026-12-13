@@ -149,7 +149,12 @@ function FileVault({ section, isMr = false }: { section: string; isMr?: boolean 
       bucket().createSignedUrls(paths, 3600, { download: true }),
     ])
     if (view.error || down.error) return setMsg((view.error || down.error)!.message)
-    setFiles(names.map((name, i) => ({ name, view: view.data[i].signedUrl, download: down.data[i].signedUrl })))
+    const filesWithUrls = names.flatMap((name, i) => {
+      const viewUrl = view.data?.[i]?.signedUrl
+      const downloadUrl = down.data?.[i]?.signedUrl
+      return viewUrl && downloadUrl ? [{ name, view: viewUrl, download: downloadUrl }] : []
+    })
+    setFiles(filesWithUrls)
   }
   useEffect(() => { void load() }, [section])
 
