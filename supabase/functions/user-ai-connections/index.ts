@@ -33,6 +33,9 @@ Deno.serve(async req => {
   const { data:{ user }, error:authError } = await userClient.auth.getUser();
   if (authError || !user) return json({ error:"Sign in required." },401);
   const admin = createClient(url, service);
+  const { data:profile, error:profileError } = await admin.from("profiles").select("is_approved").eq("id",user.id).maybeSingle();
+  if (profileError) return json({ error:"Could not verify account approval." },500);
+  if (!profile?.is_approved) return json({ error:"An approved account is required to use AI connections." },403);
   try {
     const body = await req.json();
     const action = String(body.action || "");
