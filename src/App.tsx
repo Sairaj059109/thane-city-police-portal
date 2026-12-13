@@ -561,7 +561,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           </div>
         </header>
 
-        <div className="page-content">
+        <div className="page-content page-transition" key={page}>
           <div className="page-head">
             <div>
               <div className="eyebrow"><span className="eyebrow-dot"/>{isMr ? 'ठाणे शहर • कार्यसंचालन' : 'THANE CITY • OPERATIONS'}</div>
