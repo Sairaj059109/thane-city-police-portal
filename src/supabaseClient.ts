@@ -8,7 +8,17 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 
 export const supabase = createClient(
   supabaseUrl,
-  supabaseAnonKey || 'placeholder-key-until-configured'
+  supabaseAnonKey || 'placeholder-key-until-configured',
+  {
+    auth: {
+      // Keep authentication scoped to this browser tab/session rather than
+      // persisting it as a long-lived "remember me" login in localStorage.
+      storage: window.sessionStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  }
 )
 
 export interface OfficerProfile {
