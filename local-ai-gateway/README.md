@@ -57,7 +57,7 @@ Do not expose Ollama directly or open router ports. To use a Cloudflare Tunnel:
 4. Enable Cloudflare Access authentication for the hostname and restrict it to intended users before using it. A tunnel provides HTTPS transport; it does not replace authentication.
 5. Start the tunnel profile with `docker compose --profile tunnel up -d`.
 
-The gateway bearer token must remain secret. **Never put it in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a public browser request.** The portal must call this gateway through a trusted server-side proxy (for example, an approved Supabase Edge Function with the token stored as a secret). Do not integrate it directly into the browser.
+The gateway bearer token must remain secret. **Never put it in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a public browser request.** The portal's AI Agent Centre can use this gateway through the existing Supabase Edge Function proxy. Set the Supabase Edge Function secrets `LOCAL_AI_GATEWAY_URL` (the HTTPS public hostname) and `LOCAL_AI_GATEWAY_TOKEN` (the same strong token as `AI_GATEWAY_TOKEN`) and optionally `LOCAL_AI_MODEL` (default `qwen2.5:3b`). Keep the gateway token server-side; never integrate the gateway directly into browser JavaScript. The local provider appears in the AI Agent Centre only after both URL and token secrets are configured.
 
 ## Security controls
 
