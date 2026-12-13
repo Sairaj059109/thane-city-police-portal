@@ -595,7 +595,7 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
     const load = async () => {
       const { data, error } = await supabase.from('station_records')
         .select('id,entry_type,title,details,status,created_at,station')
-        .eq('station', station)
+        .ilike('station', `${station}%`)
         .order('created_at', { ascending: false })
         .limit(1000)
       if (!alive) return
