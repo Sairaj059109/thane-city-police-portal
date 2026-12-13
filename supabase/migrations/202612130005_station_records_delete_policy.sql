@@ -1,9 +1,11 @@
 -- Allow an approved officer to delete only their own station_records entries.
 -- Approved admins may delete station_records entries for administrative cleanup.
 -- Apply this migration in the Supabase project connected to the portal after reviewing existing policies.
+-- Grant table-level DELETE to signed-in users; the RLS policy below still limits which rows can be deleted.
 -- This does not disable RLS or grant access to anonymous users.
 
 alter table public.station_records enable row level security;
+grant delete on table public.station_records to authenticated;
 
 drop policy if exists station_records_delete_creator_or_admin on public.station_records;
 
