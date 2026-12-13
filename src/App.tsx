@@ -407,7 +407,6 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [lawQuery, setLawQuery] = useState('')
-  const [noticeOpen, setNoticeOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState<{id:string;kind:'record'|'admin';title:string;body:string;created_at:string;station?:string|null}[]>([])
   const [adminMessageTitle, setAdminMessageTitle] = useState('')
