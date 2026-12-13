@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type CSSProperties } from 'react'
-import { Activity, BellRing, CalendarClock, CheckCircle2, ClipboardList, Download, FileText, GraduationCap, Headset, RefreshCw, Search, Send, ShieldCheck, Users, Printer } from 'lucide-react'
+import { Activity, BellRing, CalendarClock, CheckCircle2, ClipboardList, Download, FileText, GraduationCap, Headset, RefreshCw, Search, Send, ShieldCheck, Users, Printer, Trash2 } from 'lucide-react'
 import { supabase, type OfficerProfile } from './supabaseClient'
 
 type Category = 'duty_roster' | 'correspondence' | 'personnel_training' | 'circular' | 'helpdesk' | 'attendance' | 'daily_activity' | 'knowledge' | 'reminder'
@@ -99,6 +99,28 @@ export default function PersonnelOperationsSuite({ profile, isMr }: Props) {
     else { setNotice(isMr ? 'स्थिती अद्ययावत झाली.' : 'Status updated.'); await load() }
   }
 
+  const deleteItem = async (item: WorkItem) => {
+    if (!isAdmin && item.created_by !== profile.id) return
+    const confirmed = window.confirm(isMr
+      ? `“${item.title}” ही नोंद कायमची हटवायची आहे का?`
+      : `Permanently delete “${item.title}”?`)
+    if (!confirmed) return
+    setBusy(true); setError(''); setNotice('')
+    const { data: auth } = await supabase.auth.getUser()
+    if (!auth.user || auth.user.id !== profile.id) {
+      setBusy(false)
+      setError(isMr ? 'सत्र पडताळता आले नाही. पुन्हा लॉगिन करा.' : 'Session verification failed. Please sign in again.')
+      return
+    }
+    const { error: deleteError } = await supabase.from('portal_work_items').delete().eq('id', item.id)
+    setBusy(false)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setItems(current => current.filter(existing => existing.id !== item.id))
+      setNotice(isMr ? 'नोंद हटवली.' : 'Record deleted.')
+    }
+  }
+
   const acknowledge = async (item: WorkItem) => {
     setBusy(true); setError(''); setNotice('')
     const { data: auth } = await supabase.auth.getUser()
@@ -177,7 +199,7 @@ export default function PersonnelOperationsSuite({ profile, isMr }: Props) {
       {loading ? <p>{isMr ? 'लोड होत आहे…' : 'Loading records…'}</p> : !filtered.length ? <div className="empty-state"><ClipboardList size={28}/><p>{isMr ? 'नोंदी नाहीत. नवीन प्रशासकीय नोंद तयार करा.' : 'No records yet. Create an administrative record to get started.'}</p></div> : <div className="suite-record-list">
         {filtered.map(item => <article className="suite-record" key={item.id}>
           <div className="suite-record-main"><div className="suite-record-tags"><span className="demo-chip">{categoryName(item.category)}</span><span className={`suite-priority priority-${item.priority.toLowerCase()}`}>{item.priority}</span><span className="fine-print">{item.station}</span></div><h3>{item.title}</h3>{item.details && <p>{item.details}</p>}<small>{isMr ? 'नोंद तारीख' : 'Created'}: {new Date(item.created_at).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}{item.due_at ? ` • ${isMr ? 'मुदत' : 'Due'}: ${new Date(item.due_at).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}` : ''}</small></div>
-          <div className="suite-record-actions"><span className={`suite-status status-${item.status.toLowerCase().replace(/\s+/g, '-')}`}>{item.status}</span><select aria-label={isMr ? 'स्थिती बदला' : 'Change status'} value={item.status} disabled={busy || (!isAdmin && item.created_by !== profile.id && item.assigned_to !== profile.id)} onChange={e => void updateStatus(item, e.target.value)}>{statusOptions.map(s => <option key={s}>{s}</option>)}</select>{item.category === 'circular' && item.created_by !== profile.id && <button className="outline-button small" disabled={busy} onClick={() => void acknowledge(item)}><CheckCircle2 size={14}/>{isMr ? 'पोच द्या' : 'Acknowledge'}</button>}</div>
+          <div className="suite-record-actions"><span className={`suite-status status-${item.status.toLowerCase().replace(/\s+/g, '-')}`}>{item.status}</span><select aria-label={isMr ? 'स्थिती बदला' : 'Change status'} value={item.status} disabled={busy || (!isAdmin && item.created_by !== profile.id && item.assigned_to !== profile.id)} onChange={e => void updateStatus(item, e.target.value)}>{statusOptions.map(s => <option key={s}>{s}</option>)}</select>{item.category === 'circular' && item.created_by !== profile.id && <button className="outline-button small" disabled={busy} onClick={() => void acknowledge(item)}><CheckCircle2 size={14}/>{isMr ? 'पोच द्या' : 'Acknowledge'}</button>}{(isAdmin || item.created_by === profile.id) && <button className="outline-button small" disabled={busy} onClick={() => void deleteItem(item)} title={isMr ? 'नोंद हटवा' : 'Delete record'}><Trash2 size={14}/>{isMr ? 'हटवा' : 'Delete'}</button>}</div>
         </article>)}
       </div>}
       <p className="fine-print"><ShieldCheck size={13} style={{verticalAlign:'middle'}}/> {isMr ? 'आकडेवारी ही फक्त या मॉड्यूलमधील प्रत्यक्ष डेटावर आधारित आहे. वापरण्यापूर्वी अधिकृतता व विभागीय मंजुरी तपासा.' : 'Metrics are calculated only from records returned by the database. Verify department approval and access policies before operational use.'}</p>

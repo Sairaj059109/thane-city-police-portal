@@ -57,6 +57,16 @@ create policy "approved users update station work items" on public.portal_work_i
 using (public.portal_user_is_approved() and (public.portal_user_is_admin() or (station = (select p.police_station from public.profiles p where p.id = auth.uid()) and (created_by = auth.uid() or assigned_to = auth.uid()))))
 with check (public.portal_user_is_approved() and (public.portal_user_is_admin() or (station = (select p.police_station from public.profiles p where p.id = auth.uid()) and (created_by = auth.uid() or assigned_to = auth.uid()))));
 
+drop policy if exists "creators or admins delete station work items" on public.portal_work_items;
+create policy "creators or admins delete station work items" on public.portal_work_items for delete to authenticated
+using (
+  public.portal_user_is_approved()
+  and (
+    public.portal_user_is_admin()
+    or (created_by = auth.uid() and station = (select p.police_station from public.profiles p where p.id = auth.uid()))
+  )
+);
+
 create or replace function public.guard_portal_work_item_changes()
 returns trigger language plpgsql security definer set search_path = public
 as $$
@@ -90,7 +100,7 @@ with check (public.portal_user_is_approved() and user_id = auth.uid() and exists
 drop policy if exists "users may update own acknowledgement time" on public.portal_work_item_acknowledgements;
 create policy "users may update own acknowledgement time" on public.portal_work_item_acknowledgements for update to authenticated
 using (public.portal_user_is_approved() and user_id = auth.uid()) with check (public.portal_user_is_approved() and user_id = auth.uid());
-grant select, insert, update on public.portal_work_items to authenticated;
+grant select, insert, update, delete on public.portal_work_items to authenticated;
 grant select, insert, update on public.portal_work_item_acknowledgements to authenticated;
 
 -- Immutable audit history for creates and updates in the administrative workspace.
@@ -98,7 +108,7 @@ create table if not exists public.portal_work_item_audit (
   id bigint generated always as identity primary key,
   item_id uuid not null,
   actor_id uuid references auth.users(id) on delete set null,
-  action text not null check (action in ('INSERT','UPDATE')),
+  action text not null check (action in ('INSERT','UPDATE','DELETE')),
   before_row jsonb,
   after_row jsonb,
   created_at timestamptz not null default now()
@@ -111,10 +121,18 @@ using (public.portal_user_is_admin());
 revoke all on public.portal_work_item_audit from anon, authenticated;
 grant select on public.portal_work_item_audit to authenticated;
 
+alter table public.portal_work_item_audit drop constraint if exists portal_work_item_audit_action_check;
+alter table public.portal_work_item_audit add constraint portal_work_item_audit_action_check check (action in ('INSERT','UPDATE','DELETE'));
+
 create or replace function public.log_portal_work_item_change()
 returns trigger language plpgsql security definer set search_path = public
-as $$
+as $
 begin
+  if tg_op = 'DELETE' then
+    insert into public.portal_work_item_audit (item_id, actor_id, action, before_row)
+    values (old.id, auth.uid(), 'DELETE', to_jsonb(old));
+    return old;
+  end if;
   if tg_op = 'INSERT' then
     insert into public.portal_work_item_audit (item_id, actor_id, action, after_row)
     values (new.id, auth.uid(), 'INSERT', to_jsonb(new));
@@ -126,5 +144,5 @@ begin
 end;
 $$;
 drop trigger if exists log_portal_work_item_change on public.portal_work_items;
-create trigger log_portal_work_item_change after insert or update on public.portal_work_items
+create trigger log_portal_work_item_change after insert or update or delete on public.portal_work_items
 for each row execute function public.log_portal_work_item_change();
