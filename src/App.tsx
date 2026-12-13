@@ -656,25 +656,34 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
   const [records, setRecords] = useState<Entry[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
   useEffect(() => {
     let alive = true
+    let requestVersion = 0
     const load = async () => {
+      const currentRequest = ++requestVersion
+      setLoading(true)
+      setLoadError('')
       const { data, error } = await supabase.from('station_records')
         .select('id,entry_type,title,details,status,created_at,station')
         .ilike('station', `${station}%`)
         .order('created_at', { ascending: false })
         .limit(1000)
-      if (!alive) return
-      if (error) setLoadError(error.message)
-      else { setRecords((data ?? []) as Entry[]); setLoadError('') }
+      if (!alive || currentRequest !== requestVersion) return
+      if (error) {
+        setRecords([])
+        setLoadError(error.message)
+      } else {
+        setRecords((data ?? []) as Entry[])
+      }
       setLoading(false)
     }
     void load()
     const channel = supabase.channel('overview-station-records')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, () => { void load() })
       .subscribe()
-    return () => { alive = false; void supabase.removeChannel(channel) }
-  }, [station])
+    return () => { alive = false; requestVersion++; void supabase.removeChannel(channel) }
+  }, [station, refreshKey])
 
   const countStatus = (status: string) => records.filter(r => (r.status || 'Received').toLowerCase() === status.toLowerCase()).length
   const received = countStatus('Received')
@@ -716,7 +725,7 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
           const Icon = s.icon
           return <div className="stat-card" key={s.label}>
             <div className="stat-top"><span>{s.label}</span><div className={`stat-icon ${s.color}`}><Icon size={18}/></div></div>
-            <div className="stat-value">{loading ? '…' : s.value}</div>
+            <div className="stat-value">{loading ? '…' : loadError ? '—' : s.value}</div>
             <div className="stat-bottom"><span className="muted-dot"/>{isMr ? 'या पोलीस ठाण्याच्या नोंदी' : 'Records for this station'}</div>
           </div>
         })}
@@ -725,7 +734,10 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
         <section className="panel workload-panel">
           <div className="panel-heading">
             <div><h2>{t.workload}</h2><p>{isMr ? 'मागील ७ दिवस • प्राप्त विरुद्ध बंद' : 'Last 7 days • received vs closed'}</p></div>
-            <span className="period-chip">{isMr ? '७ दिवस' : '7 days'} <ChevronDown size={13}/></span>
+            <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+              <button className="outline-button small" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={loading} aria-label={isMr ? 'आढावा रिफ्रेश करा' : 'Refresh overview'}><Activity size={14}/>{loading ? (isMr ? 'लोड होत आहे…' : 'Loading…') : (isMr ? 'रिफ्रेश' : 'Refresh')}</button>
+              <span className="period-chip">{isMr ? '७ दिवस' : '7 days'} <ChevronDown size={13}/></span>
+            </div>
           </div>
           <div className="chart-legend">
             <span><i className="legend-blue"/> {isMr ? 'प्राप्त नोंदी' : 'Records received'}</span>
@@ -749,12 +761,12 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
             <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
           <div className="donut-wrap">
-            <div className={`donut ${sum ? '' : 'donut-empty'}`} style={{ background: `conic-gradient(${gradient})` }}><div><strong>{loading ? '…' : total}</strong><span>{isMr ? 'एकूण नोंदी' : 'total records'}</span></div></div>
+            <div className={`donut ${sum ? '' : 'donut-empty'}`} style={{ background: `conic-gradient(${gradient})` }}><div><strong>{loading ? '…' : loadError ? '—' : total}</strong><span>{isMr ? 'एकूण नोंदी' : 'total records'}</span></div></div>
             <div className="status-legend">
-              <div><i className="dot-blue"/><span>{isMr ? 'प्राप्त' : 'Received'}</span><b>{loading ? '—' : received}</b></div>
-              <div><i className="dot-violet"/><span>{isMr ? 'चौकशी' : 'Under inquiry'}</span><b>{loading ? '—' : inquiry}</b></div>
-              <div><i className="dot-amber"/><span>{isMr ? 'तपास' : 'Investigation'}</span><b>{loading ? '—' : investigation}</b></div>
-              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>{loading ? '—' : closed}</b></div>
+              <div><i className="dot-blue"/><span>{isMr ? 'प्राप्त' : 'Received'}</span><b>{loading || loadError ? '—' : received}</b></div>
+              <div><i className="dot-violet"/><span>{isMr ? 'चौकशी' : 'Under inquiry'}</span><b>{loading || loadError ? '—' : inquiry}</b></div>
+              <div><i className="dot-amber"/><span>{isMr ? 'तपास' : 'Investigation'}</span><b>{loading || loadError ? '—' : investigation}</b></div>
+              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>{loading || loadError ? '—' : closed}</b></div>
             </div>
           </div>
         </section>
@@ -1292,7 +1304,20 @@ function Root() {
 
     const markActivity = () => {
       if (expired) return
-      sessionStorage.setItem('tcp-session-last-active-at', String(Date.now()))
+      const current = Date.now()
+      const lastActive = Number(sessionStorage.getItem('tcp-session-last-active-at'))
+      const sessionStarted = Number(sessionStorage.getItem('tcp-session-started-at'))
+      // Check expiry before accepting new activity. This prevents a delayed browser
+      // timer from letting the first click after a long idle period revive a session.
+      if (
+        !Number.isFinite(lastActive) || !Number.isFinite(sessionStarted) ||
+        current - lastActive >= idleLimitMs ||
+        current - sessionStarted >= maximumSessionMs
+      ) {
+        expireSession()
+        return
+      }
+      sessionStorage.setItem('tcp-session-last-active-at', String(current))
       scheduleExpiry()
     }
 
