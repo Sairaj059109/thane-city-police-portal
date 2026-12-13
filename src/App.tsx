@@ -459,7 +459,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
     <div className="app-shell">
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><img src="https://thanepolice.gov.in/favicon.ico" alt="Thane Police official logo" onError={(e) => { e.currentTarget.style.display = "none"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
           <div className="brand-copy"><strong>THANE CITY POLICE</strong><span>DIGITAL WORKSPACE</span></div>
           <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}><X size={18}/></button>
         </div>
@@ -1234,7 +1234,7 @@ function Root() {
       <style>{loginCss}</style>
       <section className="login-side">
         <div className="brand">
-          <div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><img src="https://thanepolice.gov.in/favicon.ico" alt="Thane Police official logo" onError={(e) => { e.currentTarget.style.display = "none"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
         </div>
         <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
