@@ -152,7 +152,7 @@ function FileVault({ section, userId, isAdmin, isMr = false }: { section: string
       bucket().createSignedUrls(paths, 3600, { download: true }),
     ])
     if (view.error || down.error) return setMsg((view.error || down.error)!.message)
-    setFiles(names.map((name, i) => ({ name, view: view.data[i].signedUrl, download: down.data[i].signedUrl, owner_id: (objects[i] as { owner_id?: string | null }).owner_id })))
+    setFiles(names.map((name, i) => ({ name, view: view.data[i]?.signedUrl ?? '', download: down.data[i]?.signedUrl ?? '', owner_id: (objects[i] as { owner_id?: string | null }).owner_id })))
   }
   useEffect(() => { void load() }, [section])
 
@@ -671,7 +671,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} canAdminDelete={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'topics' && <TopicPdfLibrary isMr={isMr} isAdmin={isAdmin} />}
-          {page === 'documents' && <DocumentsPage isMr={isMr} />}
+          {page === 'documents' && <DocumentsPage isMr={isMr} profile={profile} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
           {page === 'suite' && <PersonnelOperationsSuite profile={profile} isMr={isMr} />}
@@ -928,10 +928,10 @@ function SecurityPage({ isMr }: { isMr: boolean }) {
   </div>
 }
 
-function DocumentsPage({ isMr }: { isMr: boolean }) {
+function DocumentsPage({ isMr, profile }: { isMr: boolean; profile: OfficerProfile }) {
   return <div className="page-stack">
     <div className="integration-warning"><ShieldCheck size={20}/><div><strong>{isMr ? 'दस्तऐवज प्रवेश सुरक्षितता' : 'Document access safety'}</strong><p>{isMr ? 'फाइल अपलोड करण्यापूर्वी Supabase Storage मधील station-files बकेटच्या प्रवेश धोरणांची पडताळणी करा. सार्वजनिक किंवा गोपनीय अधिकृत नोंदी येथे अपलोड करू नका.' : 'Before uploading, verify the station-files bucket access policies in Supabase Storage. Do not upload public, confidential, or operational police records until access has been approved.'}</p></div></div>
-    <FileVault section="documents" isMr={isMr} />
+    <FileVault section="documents" isMr={isMr} userId={profile.id} isAdmin={profile.role === 'admin'} />
     <section className="panel" style={{ padding: 18 }}>
       <h2>{isMr ? 'दस्तऐवज व्यवस्थापन स्थिती' : 'Document workflow status'}</h2>
       <p>{isMr ? 'फाइल यादी व अपलोड सुविधा कॉन्फिगर केलेल्या Supabase Storage बकेटवर अवलंबून आहे. प्रवेश नोंदवही आणि दस्तऐवज वर्गीकरणासाठी स्वतंत्र मंजूर धोरण आवश्यक आहे.' : 'The file list and upload depend on a configured Supabase Storage bucket. An approved policy is required for document classification and access auditing.'}</p>
