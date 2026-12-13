@@ -1309,6 +1309,8 @@ function Root() {
 .login-side{background:radial-gradient(ellipse at 15% 15%,#2a5680 0,transparent 42%),linear-gradient(145deg,#102b46 0%,#173c60 58%,#214d70 100%);color:#d9e6f4;padding:clamp(28px,5vw,68px);display:flex;flex-direction:column;justify-content:space-between;gap:28px;position:relative;overflow:hidden}
 .login-side:after{content:"";position:absolute;width:360px;height:360px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-190px;bottom:-160px;box-shadow:0 0 0 36px rgba(255,255,255,.025),0 0 0 72px rgba(255,255,255,.02);pointer-events:none}
 .login-side .brand{padding:0;border:0;height:auto;position:relative;z-index:1}
+.login-side .login-brand-copy strong{display:block;color:#fff;font-weight:800;font-family:Manrope,'Noto Sans Devanagari',sans-serif;font-size:14px;letter-spacing:.7px}
+.login-side .login-brand-copy span{display:block;color:#fff;font-size:10px;font-weight:600;letter-spacing:1.5px;margin-top:5px}
 .login-side h2{font:800 clamp(27px,3vw,40px)/1.2 Manrope,'Noto Sans Devanagari',sans-serif;color:#fff;margin:0;max-width:15ch;letter-spacing:-.7px;position:relative;z-index:1}
 .login-side p{margin:0;font-size:13px;line-height:1.7;color:#b4c8dc;max-width:38ch;position:relative;z-index:1}
 .login-side .login-security{display:flex;align-items:center;gap:9px;font-size:11px;color:#c4d6e8;letter-spacing:.15px;position:relative;z-index:1}
@@ -1350,7 +1352,7 @@ function Root() {
       <section className="login-side">
         <div className="brand">
           <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
-          <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
+          <div className="login-brand-copy"><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
         </div>
         <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
         <p>{loginMr ? 'अधिकृत अधिकारी व प्रशासकांसाठी प्रमाणित प्रवेश.' : 'Authenticated access via Supabase for authorised officers and administrators.'}</p>
