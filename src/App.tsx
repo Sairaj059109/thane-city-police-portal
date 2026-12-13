@@ -1119,7 +1119,8 @@ function AIAgentCentre({ isMr }: { isMr: boolean }) {
     }
     const reply = String(data?.reply || '').trim()
     if (!reply) { setError(isMr ? 'AI कडून रिकामा प्रतिसाद मिळाला.' : 'The AI returned an empty response.'); return }
-    setHistory([...nextHistory, { role: 'assistant', content: reply }].slice(-8))
+    const updatedHistory: { role: 'user' | 'assistant'; content: string }[] = [...nextHistory, { role: 'assistant', content: reply }].slice(-8)
+    setHistory(updatedHistory)
     setAnswer(reply); setPrompt('')
   }
   const clear = () => { setHistory([]); setAnswer(''); setError('') }
