@@ -329,6 +329,24 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
     await load()
   }
 
+  const deleteEntry = async (id: number) => {
+    const entry = rows.find(r => r.id === id)
+    if (!entry || !window.confirm(`Delete ${ref(id)} — ${entry.title}? This cannot be undone.`)) return
+    setBusy(true)
+    const { data, error } = await supabase.from('station_records').delete().eq('id', id).select('id')
+    setBusy(false)
+    if (error) {
+      setMsg(`Delete failed: ${error.message}`)
+      return
+    }
+    if (!data?.length) {
+      setMsg(isMr ? 'नोंद हटवली नाही. तयार करणाऱ्याची किंवा प्रशासकाची परवानगी आवश्यक आहे.' : 'Entry was not deleted. Check the database DELETE policy for the creator or admin.')
+      return
+    }
+    setRows(current => current.filter(row => row.id !== id))
+    setMsg(`${ref(id)} deleted successfully.`)
+  }
+
   const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status} ${r.station ?? ''}`.toLowerCase().includes(find.toLowerCase()))
   const box = { display: 'block', width: '100%', margin: '4px 0 12px', padding: 10, border: '1px solid var(--line)', borderRadius: 7 }
 
@@ -356,7 +374,10 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
         <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
         <small>{r.station ?? (isMr ? 'पोलीस ठाणे नाही' : 'No station')} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
-        <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+          <label>{isMr ? 'स्थिती' : 'Status'} <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</label>
+          <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>{isMr ? 'नोंद हटवा' : 'Delete entry'}</button>
+        </div>
       </div>)}
     </section>
     {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} isMr={isMr} />}
