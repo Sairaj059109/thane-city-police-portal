@@ -1094,7 +1094,8 @@ function AIAgentCentre({ isMr }: { isMr: boolean }) {
       if (!alive) return
       if (error || data?.error) setError(isMr ? 'AI जोडणी लोड करता आली नाही. Edge Function आणि Supabase सेटअप तपासा.' : 'Could not load AI connections. Check the Edge Function and Supabase setup.')
       else {
-        const connected = (data?.connections ?? []).map((x: { provider: string }) => x.provider)
+        const supportedChatProviders = new Set(['gemini', 'groq', 'openrouter', 'openai', 'anthropic', 'cohere'])
+        const connected = (data?.connections ?? []).map((x: { provider: string }) => x.provider).filter((id: string) => supportedChatProviders.has(id))
         setConnections(connected)
         setProvider((old: string) => old || connected[0] || '')
       }
