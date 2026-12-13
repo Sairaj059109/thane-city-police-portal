@@ -144,5 +144,5 @@ begin
 end;
 $$;
 drop trigger if exists log_portal_work_item_change on public.portal_work_items;
-create trigger log_portal_work_item_change after insert or update on public.portal_work_items
+create trigger log_portal_work_item_change after insert or update or delete on public.portal_work_items
 for each row execute function public.log_portal_work_item_change();
