@@ -1,5 +1,0 @@
-# Example only: Ollama runs separately from the Node gateway.
-# Install Ollama using https://ollama.com/ and run:
-#   ollama pull qwen2.5:7b
-# Keep port 11434 bound to loopback or a trusted private network.
-# Never expose Ollama directly to the public internet.
