@@ -11,7 +11,7 @@ import PersonnelOperationsSuite from './PersonnelOperationsSuite'
 
 type Lang = 'en' | 'mr'
 type PageKey =
-  | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases'
+  | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases' | 'ai'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
   | 'documents' | 'leave' | 'tasks' | 'suite' | 'security' | 'integrations' | 'users' | 'admin'
 type IconType = typeof Home
@@ -25,6 +25,7 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'personnel', icon: Users, en: 'Personnel & duty', mr: 'कर्मचारी व ड्युटी', group: 'OPERATIONS' },
   { key: 'courts', icon: Gavel, en: 'Courts & compliance', mr: 'न्यायालय व अनुपालन', group: 'OPERATIONS' },
   { key: 'law', icon: Scale, en: 'Law & case-law library', mr: 'कायदे व न्यायनिर्णय', group: 'INTELLIGENCE' },
+  { key: 'ai', icon: Bot, en: 'AI Agent Centre', mr: 'AI एजंट केंद्र', group: 'INTELLIGENCE' },
   { key: 'topics', icon: FileText, en: 'Topic PDF Library', mr: 'विषयानुसार PDF संग्रह', group: 'INTELLIGENCE' },
   { key: 'documents', icon: FolderLock, en: 'Document vault', mr: 'दस्तऐवज संग्रह', group: 'ADMINISTRATION' },
   { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
@@ -670,6 +671,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           )}
           {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} canAdminDelete={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
+          {page === 'ai' && <AIAgentCentre isMr={isMr} />}
           {page === 'topics' && <TopicPdfLibrary isMr={isMr} isAdmin={isAdmin} />}
           {page === 'documents' && <DocumentsPage isMr={isMr} profile={profile} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
@@ -1065,6 +1067,80 @@ function GenericPage({ isMr, icon: Icon, title, intro, rows }: any) {
       </div>
     </div>
   )
+}
+
+
+type AgentId = 'legal' | 'marathi' | 'summary' | 'checklist' | 'translate' | 'general'
+const agentChoices: { id: AgentId; en: string; mr: string; instruction: string }[] = [
+  { id: 'legal', en: 'Legal Research Assistant', mr: 'कायदे संशोधन सहाय्यक', instruction: 'Help with general legal research. Ask for jurisdiction and date when needed. Cite the law or source only when known; never invent section numbers or judgments. Tell the user to verify official current text.' },
+  { id: 'marathi', en: 'Marathi Drafting Assistant', mr: 'मराठी मसुदा सहाय्यक', instruction: 'Draft clear formal Marathi administrative text when requested. Use placeholders for names, case numbers, dates and confidential facts.' },
+  { id: 'summary', en: 'Document Summariser', mr: 'दस्तऐवज सारांश', instruction: 'Summarise only the text provided by the user. Separate facts from assumptions and flag missing context. Remind users not to paste confidential police or personal data.' },
+  { id: 'checklist', en: 'Investigation Checklist Helper', mr: 'तपास कार्यसूची सहाय्यक', instruction: 'Provide a neutral, non-case-specific procedural checklist. Do not make determinations of guilt, recommend unlawful surveillance, or replace official departmental procedures.' },
+  { id: 'translate', en: 'English–Marathi Translator', mr: 'इंग्रजी–मराठी अनुवादक', instruction: 'Translate faithfully between English and Marathi, preserving meaning and formatting. Flag ambiguous legal terms instead of guessing.' },
+  { id: 'general', en: 'General Assistant', mr: 'सामान्य सहाय्यक', instruction: 'Answer general work and productivity questions accurately. Be transparent about uncertainty and never claim access to police systems or live official records.' }
+]
+function AIAgentCentre({ isMr }: { isMr: boolean }) {
+  const [agent, setAgent] = useState<AgentId>('legal')
+  const [provider, setProvider] = useState('')
+  const [connections, setConnections] = useState<string[]>([])
+  const [prompt, setPrompt] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [history, setHistory] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
+  useEffect(() => {
+    let alive = true
+    void supabase.functions.invoke('user-ai-connections', { body: { action: 'list' } }).then(({ data, error }) => {
+      if (!alive) return
+      if (error || data?.error) setError(isMr ? 'AI जोडणी लोड करता आली नाही. Edge Function आणि Supabase सेटअप तपासा.' : 'Could not load AI connections. Check the Edge Function and Supabase setup.')
+      else {
+        const connected = (data?.connections ?? []).map((x: { provider: string }) => x.provider)
+        setConnections(connected)
+        setProvider((old: string) => old || connected[0] || '')
+      }
+    })
+    return () => { alive = false }
+  }, [isMr])
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    const text = prompt.trim()
+    if (!text || !provider || busy) return
+    setBusy(true); setError(''); setAnswer('')
+    const nextHistory = [...history, { role: 'user' as const, content: text }].slice(-8)
+    const selected = agentChoices.find(x => x.id === agent)!
+    const { data, error: invokeError } = await supabase.functions.invoke('user-ai-connections', {
+      body: { action: 'chat', provider, agent, instruction: selected.instruction, messages: nextHistory }
+    })
+    setBusy(false)
+    if (invokeError || data?.error) {
+      setError(data?.error || invokeError?.message || (isMr ? 'विनंती अयशस्वी.' : 'Request failed.'))
+      return
+    }
+    const reply = String(data?.reply || '').trim()
+    if (!reply) { setError(isMr ? 'AI कडून रिकामा प्रतिसाद मिळाला.' : 'The AI returned an empty response.'); return }
+    setHistory([...nextHistory, { role: 'assistant', content: reply }].slice(-8))
+    setAnswer(reply); setPrompt('')
+  }
+  const clear = () => { setHistory([]); setAnswer(''); setError('') }
+  return <div className="page-stack">
+    <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'AI वापर सुरक्षितता' : 'AI use and data safety'}</strong><p>{isMr ? 'गोपनीय पोलीस माहिती, वैयक्तिक माहिती, पुरावे किंवा प्रत्यक्ष प्रकरणांचे तपशील येथे पेस्ट करू नका. विभागाची मंजुरी नसताना बाह्य AI वापरू नका.' : 'Do not paste confidential police information, personal data, evidence, or real case details. Do not use external AI without departmental approval.'}</p></div></div>
+    <section className="panel" style={{padding:18}}>
+      <div className="panel-heading"><div><h2>{isMr ? 'AI एजंट केंद्र' : 'AI Agent Centre'}</h2><p>{isMr ? 'विशिष्ट कामासाठी सहाय्यक निवडा. प्रतिसाद तपासूनच वापरा.' : 'Choose a task-focused assistant. Verify every response before use.'}</p></div><button type="button" className="secondary-button" onClick={clear}>{isMr ? 'चॅट साफ करा' : 'Clear chat'}</button></div>
+      <div className="integration-grid">
+        {agentChoices.map(item => <button type="button" key={item.id} className={agent === item.id ? 'integration-card active' : 'integration-card'} onClick={() => setAgent(item.id)} style={{textAlign:'left',cursor:'pointer',color:'var(--text)',background:agent===item.id?'var(--panel-alt)':'var(--panel)'}}><span className="integration-icon"><Bot size={19}/></span><h3>{isMr ? item.mr : item.en}</h3><span className="muted">{agent===item.id ? (isMr ? 'निवडले' : 'Selected') : (isMr ? 'निवडण्यासाठी क्लिक करा' : 'Select agent')}</span></button>)}
+      </div>
+      {!connections.length && <p role="status">{isMr ? 'चॅट सुरू करण्यासाठी Integration Hub मध्ये समर्थित AI provider ची API key जोडा.' : 'To start chatting, add a supported AI provider API key in the Integration Hub.'} <button type="button" className="secondary-button" onClick={() => window.dispatchEvent(new CustomEvent('portal-navigate', { detail: 'integrations' }))}>{isMr ? 'Integration Hub उघडा' : 'Open Integration Hub'}</button></p>}
+      {connections.length > 0 && <label style={{display:'block',margin:'16px 0'}}>{isMr ? 'AI Provider' : 'AI provider'}<select value={provider} onChange={e => setProvider(e.target.value)} style={{display:'block',width:'100%',padding:10,marginTop:6,border:'1px solid var(--line)',borderRadius:8,background:'var(--panel)',color:'var(--text)'}}>{connections.map(id => <option key={id} value={id}>{id}</option>)}</select></label>}
+      {history.length > 0 && <div className="panel" style={{padding:14,margin:'14px 0'}} aria-live="polite">{history.map((item,i) => <div key={i} style={{padding:'10px 0',borderBottom:'1px solid var(--line)',whiteSpace:'pre-wrap'}}><strong>{item.role==='user' ? (isMr?'तुम्ही':'You') : 'AI'}:</strong><p>{item.content}</p></div>)}</div>}
+      <form onSubmit={e => void send(e)}>
+        <label>{isMr ? 'तुमचा प्रश्न (गोपनीय माहिती नको)' : 'Your prompt (no confidential information)'}<textarea value={prompt} onChange={e => setPrompt(e.target.value)} required maxLength={6000} rows={4} placeholder={isMr ? 'सामान्य, बनावट किंवा सार्वजनिक माहिती वापरा…' : 'Use general, synthetic, or public information…'} style={{display:'block',width:'100%',padding:12,marginTop:6,border:'1px solid var(--line)',borderRadius:8,background:'var(--panel)',color:'var(--text)'}} /></label>
+        <div style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap',marginTop:12}}><button className="primary-button" disabled={busy || !connections.length || !prompt.trim()}>{busy ? (isMr?'विचार करत आहे…':'Thinking…') : (isMr?'AI ला विचारा':'Ask AI')}</button><span className="muted">{isMr ? 'प्रदाता मर्यादा लागू. अमर्यादित किंवा नेहमी मोफत वापराची हमी नाही.' : 'Provider quotas apply. Unlimited or permanently free usage is not guaranteed.'}</span></div>
+      </form>
+      {error && <p role="alert" style={{color:'var(--danger,#b91c1c)'}}>{error}</p>}
+      {answer && <div className="panel" style={{padding:14,marginTop:14}}><h3>{isMr ? 'AI प्रतिसाद' : 'AI response'}</h3><p style={{whiteSpace:'pre-wrap'}}>{answer}</p></div>}
+      <p className="muted" style={{fontSize:12}}>AI responses can be wrong or outdated. Verify laws against official sources. This demo is not connected to CCTNS, ICJS, or any government police system.</p>
+    </section>
+  </div>
 }
 
 function IntegrationsPage({ isMr }: any) {
