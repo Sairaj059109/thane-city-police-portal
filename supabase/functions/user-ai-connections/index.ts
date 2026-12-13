@@ -122,18 +122,11 @@ Deno.serve(async req => {
         if (!gatewayUrl.startsWith("https://") || gatewayToken.length < 32) {
           return json({ error:"Local AI is not configured. The administrator must set an HTTPS gateway URL and a strong server-side token." },503);
         }
-        const accessClientId = Deno.env.get("LOCAL_AI_CF_ACCESS_CLIENT_ID") || "";
-        const accessClientSecret = Deno.env.get("LOCAL_AI_CF_ACCESS_CLIENT_SECRET") || "";
-        if (!accessClientId || !accessClientSecret) {
-          return json({ error:"Local AI gateway is not configured with Cloudflare Access service credentials. Ask the administrator to configure the server-side Access secrets." },503);
-        }
         const localResponse = await fetch(gatewayUrl + "/v1/chat/completions", {
           method:"POST",
           headers:{
             "Content-Type":"application/json",
-            "Authorization":"Bearer "+gatewayToken,
-            "CF-Access-Client-Id":accessClientId,
-            "CF-Access-Client-Secret":accessClientSecret
+            "Authorization":"Bearer "+gatewayToken
           },
           body:JSON.stringify({model:localModel,messages:[{role:"system",content:system},...messages]}),
           signal:AbortSignal.timeout(125_000)
