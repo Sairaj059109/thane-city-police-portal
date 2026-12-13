@@ -54,10 +54,16 @@ Do not expose Ollama directly or open router ports. To use a Cloudflare Tunnel:
 1. In Cloudflare Zero Trust, create a Tunnel and configure a public hostname. Set its service/origin to `http://gateway:8787` because the tunnel container shares the Compose network.
 2. Copy the tunnel token into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. Do not commit it.
 3. Change `ALLOWED_ORIGINS` to the exact HTTPS origin of the portal (origin only, no path), then restart the stack.
-4. Enable Cloudflare Access authentication for the hostname and restrict it to intended users before using it. A tunnel provides HTTPS transport; it does not replace authentication.
+4. Create a Cloudflare Access Service Auth policy for the hostname and create a service token. Do not rely on HTTPS alone.
 5. Start the tunnel profile with `docker compose --profile tunnel up -d`.
 
-The gateway bearer token must remain secret. **Never put it in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a public browser request.** The portal's AI Agent Centre can use this gateway through the existing Supabase Edge Function proxy. Set the Supabase Edge Function secrets `LOCAL_AI_GATEWAY_URL` (the HTTPS public hostname) and `LOCAL_AI_GATEWAY_TOKEN` (the same strong token as `AI_GATEWAY_TOKEN`) and optionally `LOCAL_AI_MODEL` (default `qwen2.5:3b`). Keep the gateway token server-side; never integrate the gateway directly into browser JavaScript. The local provider appears in the AI Agent Centre only after both URL and token secrets are configured.
+For the portal's server-side connection, set these Supabase Edge Function secrets (never in frontend variables):
+- `LOCAL_AI_GATEWAY_URL`: the HTTPS tunnel hostname.
+- `LOCAL_AI_GATEWAY_TOKEN`: the same strong token as `AI_GATEWAY_TOKEN`.
+- `LOCAL_AI_CF_ACCESS_CLIENT_ID` and `LOCAL_AI_CF_ACCESS_CLIENT_SECRET`: the Cloudflare Access service token credentials.
+- Optional `LOCAL_AI_MODEL`: defaults to `qwen2.5:3b`.
+
+The Edge Function sends the Cloudflare Access service credentials and the gateway bearer token server-side. **Never put any of these secrets in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a public browser request.** The local provider appears in the AI Agent Centre only after the gateway URL and all required server-side credentials are configured. Keep the tunnel off until the Access policy and service token are configured and tested.
 
 ## Security controls
 
