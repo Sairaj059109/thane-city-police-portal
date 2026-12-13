@@ -666,15 +666,21 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
       setLoadError('')
       const { data, error } = await supabase.from('station_records')
         .select('id,entry_type,title,details,status,created_at,station')
-        .ilike('station', `${station}%`)
         .order('created_at', { ascending: false })
-        .limit(1000)
+        .limit(5000)
       if (!alive || currentRequest !== requestVersion) return
       if (error) {
         setRecords([])
         setLoadError(error.message)
       } else {
-        setRecords((data ?? []) as Entry[])
+        // Filter locally using normalized station names. This avoids missing records
+        // when a station label differs only by capitalization or surrounding spaces.
+        // Supabase RLS remains responsible for deciding which rows this user can read.
+        const stationKey = String(station ?? '').trim().toLocaleLowerCase()
+        const stationRecords = (data ?? []).filter((record: any) =>
+          String(record.station ?? '').trim().toLocaleLowerCase() === stationKey
+        )
+        setRecords(stationRecords as Entry[])
       }
       setLoading(false)
     }
