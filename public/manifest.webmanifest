@@ -1,0 +1,26 @@
+{
+  "id": "/thane-city-police-portal/",
+  "name": "Thane City Police Portal",
+  "short_name": "Police Portal",
+  "description": "Thane City Police Portal",
+  "start_url": "/thane-city-police-portal/",
+  "scope": "/thane-city-police-portal/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f5f7",
+  "theme_color": "#102f50",
+  "icons": [
+    {
+      "src": "/thane-city-police-portal/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/thane-city-police-portal/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
