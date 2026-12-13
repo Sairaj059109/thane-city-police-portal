@@ -727,6 +727,26 @@ function Dashboard({ t, isMr, modules, station, go }: any) {
 }
 
 function LawPage({ isMr, query, setQuery, records }: any) {
+  const [pdfs, setPdfs] = useState<{name:string;topic:string;url:string;path:string}[]>([])
+  const [pdfMessage, setPdfMessage] = useState('')
+  useEffect(() => {
+    let active = true
+    const loadPdfs = async () => {
+      const { data, error } = await supabase.storage.from('station-files').list('topic-pdfs', { limit: 200, sortBy: { column: 'name', order: 'desc' } })
+      if (!active) return
+      if (error) { setPdfMessage(isMr ? 'PDF संग्रह लोड करता आला नाही. Storage परवानग्या तपासा.' : 'Could not load topic PDFs. Check Storage permissions.'); return }
+      const found = await Promise.all((data ?? []).filter(f => f.id && f.name.includes('__')).map(async f => {
+        const { data: signed } = await supabase.storage.from('station-files').createSignedUrl('topic-pdfs/' + f.name, 3600)
+        const parts = f.name.split('__')
+        return signed?.signedUrl ? { topic: (parts[0] || 'Other').replace(/-/g, ' '), name: parts.slice(2).join('__') || f.name, url: signed.signedUrl, path: f.name } : null
+      }))
+      if (active) setPdfs(found.filter(Boolean) as {name:string;topic:string;url:string;path:string}[])
+    }
+    void loadPdfs()
+    return () => { active = false }
+  }, [isMr])
+  const q = String(query || '').trim().toLowerCase()
+  const matchingPdfs = pdfs.filter(p => !q || (p.topic + ' ' + p.name + ' ' + p.path).toLowerCase().includes(q))
   return (
     <div className="page-stack">
       <div className="legal-hero">
@@ -734,14 +754,20 @@ function LawPage({ isMr, query, setQuery, records }: any) {
         <div>
           <span className="eyebrow">{isMr ? 'कायदेशीर संशोधन' : 'LEGAL RESEARCH'}</span>
           <h2>{isMr ? 'कायदे शोध केंद्र' : 'Law & case-law library'}</h2>
-          <p>{isMr ? 'अधिकृत कायदे व स्रोतांची सूची.' : 'Reference index linking to official legislation portals.'}</p>
+          <p>{isMr ? 'कायदे आणि अपलोड केलेल्या विषयवार PDF मध्ये एकाच ठिकाणी शोधा.' : 'Search the law index and uploaded topic PDFs in one place.'}</p>
         </div>
       </div>
       <div className="law-search">
         <Search size={19}/>
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder={isMr ? 'कायदा, विषय किंवा संज्ञा शोधा…' : 'Search act, topic or keyword…'}/>
-        <span>{records.length} {isMr ? 'परिणाम' : 'results'}</span>
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder={isMr ? 'कायदा, विषय, PDF फाइल किंवा संज्ञा शोधा…' : 'Search acts, topics, PDF filenames or keywords…'}/>
+        <span>{records.length + matchingPdfs.length} {isMr ? 'परिणाम' : 'results'}</span>
       </div>
+      <section className="panel" style={{padding:18}}>
+        <div className="panel-heading"><div><h2>{isMr ? 'जुळणारे PDF दस्तऐवज' : 'Matching PDF documents'}</h2><p>{matchingPdfs.length} {isMr ? 'PDF' : 'PDFs'}</p></div></div>
+        {pdfMessage && <p role="status">{pdfMessage}</p>}
+        {!matchingPdfs.length && <p>{isMr ? 'या शोधासाठी विषयवार PDF आढळले नाहीत. प्रशासकाने Topic PDF Library मध्ये दस्तऐवज अपलोड केले आहेत का ते तपासा.' : 'No matching topic PDFs found. Check whether documents have been uploaded in Topic PDF Library.'}</p>}
+        {matchingPdfs.map(p => <div className="activity-row" key={p.path}><div className="activity-icon"><FileText size={17}/></div><div className="activity-main"><strong>{p.name}</strong><span>{isMr ? 'विषय' : 'Topic'}: {p.topic}</span></div><a className="text-button" href={p.url} target="_blank" rel="noreferrer">{isMr ? 'PDF उघडा' : 'Open PDF'} <ExternalLink size={13}/></a></div>)}
+      </section>
       <div className="law-cards">
         {records.map((l: any) => (
           <article className="law-card" key={l.title}>
@@ -752,10 +778,11 @@ function LawPage({ isMr, query, setQuery, records }: any) {
             <a href={`./laws/${encodeURIComponent(l.pdf)}`} target="_blank" rel="noreferrer" className="source-link">{isMr ? 'PDF मध्ये कायदा पहा' : 'View law in PDF'} <ExternalLink size={14}/></a>
           </article>
         ))}
+        {!records.length && !matchingPdfs.length && <div className="empty-state">{isMr ? 'या शोधासाठी कायदे किंवा PDF सापडले नाहीत.' : 'No laws or PDFs matched this search.'}</div>}
       </div>
       <div className="notice-inline legal-warning">
         <ShieldCheck size={17}/>
-        <span>{isMr ? 'कायद्याची अचूक तरतूद व दुरुस्त्या अधिकृत स्रोतांवरून तपासा.' : 'Verify exact provisions, commencement dates and amendments from official sources.'}</span>
+        <span>{isMr ? 'हा शोध कायद्यांची नावे, विषय आणि PDF फाइलनाव तपासतो; PDF मधील संपूर्ण मजकूर शोधण्यासाठी स्वतंत्र मजकूर-इंडेक्स आवश्यक आहे. अचूक तरतूद व दुरुस्त्या अधिकृत स्रोतांवरून तपासा.' : 'This searches law metadata, topic names and PDF filenames; searching the full text inside PDFs requires a separate text index. Verify exact provisions and amendments from official sources.'}</span>
       </div>
     </div>
   )
