@@ -1434,7 +1434,7 @@ function Root() {
       <section className="login-side">
         <div className="brand">
           <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
-          <div className="login-brand-copy"><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
+          <div className="login-brand-copy"><strong>THANE CITY POLICE</strong><span>DIGITAL WORKSPACE</span></div>
         </div>
         <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
         <p>{loginMr ? 'अधिकृत अधिकारी व प्रशासकांसाठी प्रमाणित प्रवेश.' : 'Authenticated access via Supabase for authorised officers and administrators.'}</p>
