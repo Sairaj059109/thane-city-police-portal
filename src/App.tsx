@@ -1127,7 +1127,7 @@ function AIAgentCentre({ isMr }: { isMr: boolean }) {
   return <div className="page-stack">
     <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'AI वापर सुरक्षितता' : 'AI use and data safety'}</strong><p>{isMr ? 'गोपनीय पोलीस माहिती, वैयक्तिक माहिती, पुरावे किंवा प्रत्यक्ष प्रकरणांचे तपशील येथे पेस्ट करू नका. विभागाची मंजुरी नसताना बाह्य AI वापरू नका.' : 'Do not paste confidential police information, personal data, evidence, or real case details. Do not use external AI without departmental approval.'}</p></div></div>
     <section className="panel" style={{padding:18}}>
-      <div className="panel-heading"><div><h2>{isMr ? 'AI एजंट केंद्र' : 'AI Agent Centre'}</h2><p>{isMr ? 'विशिष्ट कामासाठी सहाय्यक निवडा. प्रतिसाद तपासूनच वापरा.' : 'Choose a task-focused assistant. Verify every response before use.'}</p></div><button type="button" className="secondary-button" onClick={clear}>{isMr ? 'चॅट साफ करा' : 'Clear chat'}</button></div>
+      <div className="panel-heading"><div><h2>{isMr ? 'AI एजंट केंद्र' : 'AI Agent Centre'}</h2><p>{isMr ? 'विशिष्ट कामासाठी सहाय्यक निवडा. फक्त मोफत वापर; पैसे भरू नका. प्रतिसाद तपासूनच वापरा.' : 'Choose a task-focused assistant. Free-tier models only; never pay or upgrade. Verify every response before use.'}</p></div><button type="button" className="secondary-button" onClick={clear}>{isMr ? 'चॅट साफ करा' : 'Clear chat'}</button></div>
       <div className="integration-grid">
         {agentChoices.map(item => <button type="button" key={item.id} className={agent === item.id ? 'integration-card active' : 'integration-card'} onClick={() => setAgent(item.id)} style={{textAlign:'left',cursor:'pointer',color:'var(--text)',background:agent===item.id?'var(--panel-alt)':'var(--panel)'}}><span className="integration-icon"><Bot size={19}/></span><h3>{isMr ? item.mr : item.en}</h3><span className="muted">{agent===item.id ? (isMr ? 'निवडले' : 'Selected') : (isMr ? 'निवडण्यासाठी क्लिक करा' : 'Select agent')}</span></button>)}
       </div>
@@ -1156,11 +1156,9 @@ function IntegrationsPage({ isMr }: any) {
     { id:'gemini', name:'Google Gemini', url:'https://aistudio.google.com/apikey', desc:'Gemini API key; hosted cloud AI.', icon:Sparkles, oauth:'Google OAuth is not configured for this app; use an API key.' },
     { id:'groq', name:'GroqCloud', url:'https://console.groq.com/keys', desc:'Hosted models; API key and provider limits apply.', icon:Zap, oauth:'API key only in this implementation.' },
     { id:'openrouter', name:'OpenRouter', url:'https://openrouter.ai/settings/keys', desc:'Selected free models may be available; model limits vary.', icon:Bot, oauth:'API key only in this implementation.' },
-    { id:'cloudflare', name:'Cloudflare Workers AI', url:'https://dash.cloudflare.com/', desc:'Cloud inference; account and token required.', icon:Cloud, oauth:'Token/API connection not enabled yet; shown as unsupported.' },
     { id:'cohere', name:'Cohere', url:'https://dashboard.cohere.com/api-keys', desc:'API access and limits depend on account plan.', icon:BrainCircuit, oauth:'API key only; live test not enabled yet.' },
     { id:'openai', name:'OpenAI API', url:'https://platform.openai.com/api-keys', desc:'API billing is separate from ChatGPT subscriptions.', icon:Bot, oauth:'ChatGPT login OAuth is not enabled; use an API key.' },
     { id:'anthropic', name:'Anthropic Claude API', url:'https://console.anthropic.com/settings/keys', desc:'API access and billing depend on the provider account.', icon:Sparkles, oauth:'Claude consumer login is not an API connection; use an API key.' },
-    { id:'sarvam', name:'Sarvam AI', url:'https://dashboard.sarvam.ai/', desc:'Use credentials from an eligible Sarvam API account.', icon:BrainCircuit, oauth:'Not yet supported for live requests; credentials are not accepted yet.' }
   ]
   const [connections,setConnections] = useState<string[]>([])
   const [apiKeys,setApiKeys] = useState<Record<string,string>>({})
