@@ -375,7 +375,7 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
         <small>{r.station ?? (isMr ? 'पोलीस ठाणे नाही' : 'No station')} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-          <label>{isMr ? 'स्थिती' : 'Status'} <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</label>
+          <label>{isMr ? 'स्थिती' : 'Status'} <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
           <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>{isMr ? 'नोंद हटवा' : 'Delete entry'}</button>
         </div>
       </div>)}
