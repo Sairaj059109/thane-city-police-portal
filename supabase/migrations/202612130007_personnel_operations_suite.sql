@@ -126,7 +126,7 @@ alter table public.portal_work_item_audit add constraint portal_work_item_audit_
 
 create or replace function public.log_portal_work_item_change()
 returns trigger language plpgsql security definer set search_path = public
-as $
+as $$
 begin
   if tg_op = 'DELETE' then
     insert into public.portal_work_item_audit (item_id, actor_id, action, before_row)
