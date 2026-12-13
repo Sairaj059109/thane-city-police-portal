@@ -1038,44 +1038,80 @@ function IntegrationsPage({ isMr }: any) {
     { name: 'Supreme Court / Bombay High Court', desc: isMr ? 'अधिकृत न्यायनिर्णय शोध दुवे.' : 'Official judgment research portals.', status: 'External link', icon: Gavel }
   ]
   const cloudAi = [
-    { name: 'Google Gemini', desc: isMr ? 'क्लाउड AI; स्थानिक GPU किंवा विशेष PC हार्डवेअर लागत नाही. मोफत वापर मर्यादा लागू.' : 'Hosted cloud AI; no local GPU or special PC hardware. Free-tier limits apply.', url: 'https://aistudio.google.com/apikey', status: isMr ? 'मोफत स्तर उपलब्ध' : 'Free tier available', icon: Sparkles },
-    { name: 'GroqCloud', desc: isMr ? 'क्लाउडवर होस्ट केलेले मॉडेल; API की आवश्यक.' : 'Hosted models with a rate-limited free API tier; API key required.', url: 'https://console.groq.com/keys', status: isMr ? 'मोफत स्तर उपलब्ध' : 'Free tier available', icon: Zap },
-    { name: 'OpenRouter', desc: isMr ? 'मोफत मॉडेल्स निवडता येतात; मर्यादा आणि मॉडेलनुसार अटी लागू.' : 'Offers selected free models; request limits and model-specific terms apply.', url: 'https://openrouter.ai/settings/keys', status: isMr ? 'मोफत मॉडेल्स' : 'Free models available', icon: Bot },
-    { name: 'Cloudflare Workers AI', desc: isMr ? 'क्लाउड इन्फरन्स; Cloudflare खाते आणि टोकन आवश्यक.' : 'Hosted inference; Cloudflare account and API token required.', url: 'https://dash.cloudflare.com/', status: isMr ? 'मोफत कोटा उपलब्ध' : 'Free quota available', icon: Cloud },
-    { name: 'Cohere', desc: isMr ? 'विकास व मूल्यमापनासाठी मोफत API प्रवेश उपलब्ध असू शकतो.' : 'Free evaluation access may be available; check current terms and limits.', url: 'https://dashboard.cohere.com/api-keys', status: isMr ? 'मूल्यमापन स्तर' : 'Evaluation tier', icon: BrainCircuit }
+    { id:'gemini', name:'Google Gemini', url:'https://aistudio.google.com/apikey', desc:'Gemini API key; hosted cloud AI.', icon:Sparkles, oauth:'Google OAuth is not configured for this app; use an API key.' },
+    { id:'groq', name:'GroqCloud', url:'https://console.groq.com/keys', desc:'Hosted models; API key and provider limits apply.', icon:Zap, oauth:'API key only in this implementation.' },
+    { id:'openrouter', name:'OpenRouter', url:'https://openrouter.ai/settings/keys', desc:'Selected free models may be available; model limits vary.', icon:Bot, oauth:'API key only in this implementation.' },
+    { id:'cloudflare', name:'Cloudflare Workers AI', url:'https://dash.cloudflare.com/', desc:'Cloud inference; account and token required.', icon:Cloud, oauth:'Token/API connection not enabled yet; shown as unsupported.' },
+    { id:'cohere', name:'Cohere', url:'https://dashboard.cohere.com/api-keys', desc:'API access and limits depend on account plan.', icon:BrainCircuit, oauth:'API key only; live test not enabled yet.' },
+    { id:'openai', name:'OpenAI API', url:'https://platform.openai.com/api-keys', desc:'API billing is separate from ChatGPT subscriptions.', icon:Bot, oauth:'ChatGPT login OAuth is not enabled; use an API key.' },
+    { id:'anthropic', name:'Anthropic Claude API', url:'https://console.anthropic.com/settings/keys', desc:'API access and billing depend on the provider account.', icon:Sparkles, oauth:'Claude consumer login is not an API connection; use an API key.' },
+    { id:'sarvam', name:'Sarvam AI', url:'https://dashboard.sarvam.ai/', desc:'Use credentials from an eligible Sarvam API account.', icon:BrainCircuit, oauth:'Not yet supported for live requests; credentials are not accepted yet.' }
   ]
+  const [connections,setConnections] = useState<string[]>([])
+  const [provider,setProvider] = useState('gemini')
+  const [apiKey,setApiKey] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [message,setMessage] = useState('')
+  const [messageError,setMessageError] = useState(false)
+  const callAi = async (body:Record<string,unknown>) => {
+    setBusy(true); setMessage(''); setMessageError(false)
+    const { data,error } = await supabase.functions.invoke('user-ai-connections',{body})
+    setBusy(false)
+    if (error || data?.error) { setMessage(data?.error || error?.message || 'Request failed.'); setMessageError(true); return null }
+    return data
+  }
+  const loadConnections = async () => {
+    const data = await callAi({action:'list'})
+    if (data?.connections) setConnections(data.connections.map((x:any)=>x.provider))
+  }
+  useEffect(() => { void loadConnections() }, [])
+  const saveConnection = async (e:FormEvent) => {
+    e.preventDefault()
+    const data = await callAi({action:'save',provider,api_key:apiKey})
+    if (data?.ok) { setApiKey(''); setMessage(isMr?'API की सुरक्षितपणे जतन झाली.':'API key saved encrypted on the server.'); setMessageError(false); await loadConnections() }
+  }
+  const disconnect = async (id:string) => {
+    const data = await callAi({action:'disconnect',provider:id})
+    if (data?.ok) { setConnections(old=>old.filter(x=>x!==id)); setMessage(isMr?'जोडणी काढली.':'Connection removed.'); setMessageError(false) }
+  }
+  const testConnection = async (id:string) => {
+    const data = await callAi({action:'test',provider:id})
+    if (data?.ok) { setMessage(data.message || 'Test successful.'); setMessageError(false) }
+  }
+  const fieldStyle = { display:'block', width:'100%', padding:11, border:'1px solid var(--line)', borderRadius:9, background:'var(--surface)', color:'var(--text)', marginTop:6 }
   return (
     <div className="page-stack">
-      <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'अधिकृत जोडणी धोरण' : 'Authorised integration policy'}</strong><p>{isMr ? 'शासकीय प्रणालींसाठी अधिकृत परवानगी आणि मंजूर इंटरफेस आवश्यक आहे.' : 'Government systems require official authorisation and approved interfaces.'}</p></div></div>
-      <section className="panel" style={{ padding: 18 }}>
-        <div className="panel-heading"><div><h2>{isMr ? 'क्लाउड AI कनेक्टर्स' : 'Hosted AI connectors'}</h2><p>{isMr ? 'हे AI प्रदाते त्यांच्या सर्व्हरवर चालतात; तुमच्या PC वर AI मॉडेल चालवण्याची गरज नाही.' : 'These AI providers run on their own servers; no local AI model, GPU, or special PC hardware is needed.'}</p></div><span className="connection-pill link-only"><i/>{isMr ? 'सेटअप आवश्यक' : 'Setup required'}</span></div>
+      <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'वैयक्तिक AI जोडणी' : 'Personal AI connections'}</strong><p>{isMr ? 'प्रत्येक वापरकर्ता स्वतःची API की जोडतो. की सर्व्हरवर एन्क्रिप्ट करून ठेवली जाते.' : 'Each signed-in user manages their own API keys. Keys are encrypted before server-side storage and are never displayed again.'}</p></div></div>
+      <section className="panel" style={{padding:18}}>
+        <div className="panel-heading"><div><h2>{isMr?'AI प्रदाता जोडा':'Connect an AI provider'}</h2><p>{isMr?'API की तुमच्या प्रदात्याच्या अधिकृत डॅशबोर्डमधून तयार करा.':'Create a key in the provider’s official dashboard. ChatGPT/Claude consumer logins are not API keys.'}</p></div><span className="connection-pill link-only"><i/>{isMr?'वैयक्तिक खाते':'Per-user account'}</span></div>
+        <form onSubmit={saveConnection} style={{maxWidth:680}}>
+          <label>{isMr?'AI प्रदाता':'AI provider'}<select value={provider} onChange={e=>setProvider(e.target.value)} style={fieldStyle}>{cloudAi.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
+          <label style={{display:'block',marginTop:14}}>{isMr?'API की':'API key'}<input type="password" autoComplete="new-password" value={apiKey} onChange={e=>setApiKey(e.target.value)} required minLength={8} maxLength={4096} placeholder="Paste your provider API key" style={fieldStyle}/></label>
+          <p className="muted" style={{fontSize:12}}>Do not paste keys into chat or GitHub. Keys are sent only to the authenticated server function and stored encrypted. Only add a key if your department permits this provider.</p>
+          <button className="primary-button" type="submit" disabled={busy || !apiKey.trim()}>{busy?'Working…':isMr?'सुरक्षितपणे जतन करा':'Save encrypted key'}</button>
+        </form>
+        {message && <p role="status" style={{marginTop:12,color:messageError?'var(--danger)':'var(--success)'}}>{message}</p>}
+      </section>
+      <section className="panel" style={{padding:18}}>
+        <div className="panel-heading"><div><h2>{isMr?'तुमच्या जोडण्या':'Your AI connections'}</h2><p>Free usage is not guaranteed. Requests stop on provider quota/payment errors; this portal will not upgrade or retry automatically.</p></div></div>
         <div className="integration-grid">
           {cloudAi.map(it => {
-            const Icon = it.icon
-            return <div className="integration-card" key={it.name}>
-              <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{it.status}</span></div>
-              <h3>{it.name}</h3><p>{it.desc}</p>
-              <div className="integration-bottom"><span>{isMr ? 'स्थिती' : 'Status'}: <b>{isMr ? 'अजून जोडलेले नाही' : 'Not connected'}</b></span><a href={it.url} target="_blank" rel="noreferrer" aria-label={`Open ${it.name} setup`}><ExternalLink size={15}/></a></div>
+            const Icon=it.icon, connected=connections.includes(it.id)
+            return <div className="integration-card" key={it.id}>
+              <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{connected?'Connected':'Not connected'}</span></div>
+              <h3>{it.name}</h3><p>{it.desc}</p><p className="muted" style={{fontSize:12}}>{it.oauth}</p>
+              <div className="integration-bottom"><a href={it.url} target="_blank" rel="noreferrer">Provider dashboard <ExternalLink size={14}/></a>
+                {connected ? <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" className="secondary-button" disabled={busy} onClick={()=>void testConnection(it.id)}>Test</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>void disconnect(it.id)}>Disconnect</button></div> : <span className="muted">Setup required</span>}
+              </div>
             </div>
           })}
         </div>
-        <p className="muted" style={{ marginTop: 14 }}>{isMr ? 'महत्त्वाचे: या कार्ड्स सेटअप दुवे आहेत, सक्रिय AI जोडणी नाहीत. प्रत्यक्ष AI वापरण्यासाठी API की आणि सुरक्षित सर्व्हर-साइड फंक्शन आवश्यक आहे. गुप्त API की सार्वजनिक GitHub कोडमध्ये टाकू नका. गोपनीय पोलीस माहिती बाह्य AI कडे पाठवू नका.' : 'Important: these are setup links, not active AI connections yet. Actual AI use requires an API key and a secure server-side function. Never put secret API keys in public GitHub code. Do not send confidential police information to external AI services.'}</p>
+        <p className="muted" style={{marginTop:14}}>OAuth sign-in is not advertised as available unless an official provider OAuth app and redirect configuration have been set up. Live requests are enabled only for the providers explicitly implemented by the server function. Never send confidential police records to an external AI without department approval.</p>
       </section>
       <div className="integration-grid">
         {officialItems.map(it => {
-          const Icon = it.icon
-          return (
-            <div className="integration-card" key={it.name}>
-              <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{it.status}</span></div>
-              <h3>{it.name}</h3><p>{it.desc}</p>
-              <div className="integration-bottom">
-                <span>{isMr ? 'प्रकार' : 'Type'}: <b>{it.status}</b></span>
-                {it.name === 'India Code' ? <a href="https://www.indiacode.nic.in/" target="_blank" rel="noreferrer" aria-label="Open India Code"><ExternalLink size={15}/></a>
-                  : it.name.includes('Court') ? <a href="https://www.sci.gov.in/" target="_blank" rel="noreferrer" aria-label="Open Supreme Court"><ExternalLink size={15}/></a>
-                  : <LockKeyhole size={15}/>}
-              </div>
-            </div>
-          )
+          const Icon=it.icon
+          return <div className="integration-card" key={it.name}><div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{it.status}</span></div><h3>{it.name}</h3><p>{it.desc}</p><div className="integration-bottom"><span>{isMr?'प्रकार':'Type'}: <b>{it.status}</b></span>{it.name==='India Code'?<a href="https://www.indiacode.nic.in/" target="_blank" rel="noreferrer" aria-label="Open India Code"><ExternalLink size={15}/></a>:it.name.includes('Court')?<a href="https://www.sci.gov.in/" target="_blank" rel="noreferrer" aria-label="Open Supreme Court"><ExternalLink size={15}/></a>:<LockKeyhole size={15}/>}</div></div>
         })}
       </div>
     </div>
