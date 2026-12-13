@@ -254,26 +254,8 @@ function StationRegister({ userId, section, canImport }: { userId: string; secti
 
   const setStatus = async (id: number, status: string) => {
     const { data, error } = await supabase.from('station_records').update({ status }).eq('id', id).select()
-    setMsg(error ? `Update failed: ${error.message}` : data?.length ? `${ref(id)} updated.` : 'No row was updated. Check that you created this entry and that the database UPDATE policy allows it.')
+    setMsg(error ? error.message : data?.length ? `${ref(id)} updated.` : 'Only the creator or an admin can change this entry.')
     await load()
-  }
-
-  const deleteEntry = async (id: number) => {
-    const entry = rows.find(r => r.id === id)
-    if (!entry || !window.confirm(`Delete ${ref(id)} — ${entry.title}? This cannot be undone.`)) return
-    setBusy(true)
-    const { data, error } = await supabase.from('station_records').delete().eq('id', id).select('id')
-    setBusy(false)
-    if (error) {
-      setMsg(error.message)
-      return
-    }
-    if (!data?.length) {
-      setMsg('Entry was not deleted. Only the creator or an admin can delete it; check the database delete policy.')
-      return
-    }
-    setRows(current => current.filter(row => row.id !== id))
-    setMsg(`${ref(id)} deleted.`)
   }
 
   const shown = rows.filter(r => `${ref(r.id)} ${r.entry_type} ${r.title} ${r.status}`.toLowerCase().includes(find.toLowerCase()))
@@ -299,10 +281,7 @@ function StationRegister({ userId, section, canImport }: { userId: string; secti
         <strong>{ref(r.id)} · {r.entry_type} · {r.title}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{r.details}</p>
         <small>{new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-          <label>Status <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
-          <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>Delete entry</button>
-        </div>
+        <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select>
       </div>)}
     </section>
     {canImport && <ImportRecords userId={userId} types={TYPES} onDone={load} />}
@@ -507,58 +486,12 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
 }
 
 function Dashboard({ t, isMr, modules, go }: any) {
-  const [records, setRecords] = useState<Entry[]>([])
-  const [chartLoading, setChartLoading] = useState(false)
-  const [chartError, setChartError] = useState('')
-  const loadRecords = async () => {
-    setChartLoading(true)
-    const { data, error } = await supabase.from('station_records').select('id, entry_type, title, details, status, created_at').order('created_at', { ascending: false }).limit(1000)
-    setChartLoading(false)
-    if (error) {
-      setChartError(`Unable to load chart data: ${error.message}`)
-      return
-    }
-    setChartError('')
-    setRecords((data ?? []) as Entry[])
-  }
-  useEffect(() => {
-    void loadRecords()
-    const channel = supabase.channel('dashboard-station-records')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, () => { void loadRecords() })
-      .subscribe()
-    const refreshOnFocus = () => { if (document.visibilityState === 'visible') void loadRecords() }
-    window.addEventListener('focus', refreshOnFocus)
-    document.addEventListener('visibilitychange', refreshOnFocus)
-    return () => {
-      void supabase.removeChannel(channel)
-      window.removeEventListener('focus', refreshOnFocus)
-      document.removeEventListener('visibilitychange', refreshOnFocus)
-    }
-  }, [])
-
-  const pendingCount = records.filter(r => r.status !== 'Closed').length
-  const activeCases = records.filter(r => ['Case diary', 'Panchanama', 'Seizure memo', 'Witness statement'].includes(r.entry_type) && r.status !== 'Closed').length
   const stats = [
-    { label: t.pending, value: String(pendingCount).padStart(2, '0'), delta: isMr ? 'नोंदवहीतील खुले रेकॉर्ड' : 'Open saved records', icon: MessageSquareText, color: 'blue', trend: 'up' },
-    { label: t.active, value: String(activeCases).padStart(2, '0'), delta: isMr ? 'सक्रिय तपास नोंदी' : 'Open investigation records', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
-    { label: t.deadlines, value: String(records.filter(r => ['Court date', 'Charge-sheet deadline', 'Summons', 'Warrant'].includes(r.entry_type) && r.status !== 'Closed').length).padStart(2, '0'), delta: isMr ? 'खुल्या न्यायालयीन नोंदी' : 'Open court/compliance records', icon: CalendarClock, color: 'amber', trend: 'down' },
-    { label: t.staff, value: String(records.length).padStart(2, '0'), delta: isMr ? 'एकूण जतन केलेल्या नोंदी' : 'Total saved records', icon: Users, color: 'green', trend: 'up' }
+    { label: t.pending, value: '00', delta: isMr ? 'सुपाबेस जोडलेले' : 'Connected to Supabase', icon: MessageSquareText, color: 'blue', trend: 'up' },
+    { label: t.active, value: '00', delta: isMr ? 'सक्रिय कार्यक्षेत्र' : 'Active workspace', icon: BriefcaseBusiness, color: 'violet', trend: 'up' },
+    { label: t.deadlines, value: '00', delta: isMr ? 'पुढील ७ दिवस' : 'Next 7 days', icon: CalendarClock, color: 'amber', trend: 'down' },
+    { label: t.staff, value: '01', delta: isMr ? 'प्रमाणित सत्र' : 'Authenticated session', icon: Users, color: 'green', trend: 'up' }
   ]
-  const statusCounts = STATUSES.map(status => ({ status, count: records.filter(r => r.status === status).length }))
-  const maxStatusCount = Math.max(1, ...statusCounts.map(item => item.count))
-  const lastSevenDays = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date()
-    date.setHours(0, 0, 0, 0)
-    date.setDate(date.getDate() - (6 - i))
-    const next = new Date(date)
-    next.setDate(next.getDate() + 1)
-    const count = records.filter(r => {
-      const created = new Date(r.created_at).getTime()
-      return created >= date.getTime() && created < next.getTime()
-    }).length
-    return { label: date.toLocaleDateString(isMr ? 'mr-IN' : 'en-IN', { weekday: 'short' }).slice(0, 2), count }
-  })
-  const maxDayCount = Math.max(1, ...lastSevenDays.map(day => day.count))
   return (
     <>
       <div className="stats-grid">
@@ -584,31 +517,30 @@ function Dashboard({ t, isMr, modules, go }: any) {
             <span><i className="legend-violet"/> {isMr ? 'निकाली' : 'Resolved'}</span>
           </div>
           <div className="bar-chart" aria-label="Workload bar chart">
-            {lastSevenDays.map((day, i) => (
+            {[['M',10,6],['T',14,8],['W',12,7],['T',18,11],['F',15,9],['S',20,12],['S',8,5]].map((d: any[], i) => (
               <div className="bar-column" key={i}>
                 <div className="bar-pair">
-                  <span className="bar received" title={`${day.count} saved entries`} style={{ height: `${day.count ? Math.max(4, day.count / maxDayCount * 100) : 0}%` }} />
-                  <span className="bar resolved" title={`${records.filter(r => r.status === 'Closed' && new Date(r.created_at).toDateString() === new Date(new Date().setDate(new Date().getDate() - (6 - i))).toDateString()).length} closed entries`} style={{ height: `${(() => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - (6 - i)); const n = new Date(d); n.setDate(n.getDate()+1); const count = records.filter(r => r.status === 'Closed' && new Date(r.created_at).getTime() >= d.getTime() && new Date(r.created_at).getTime() < n.getTime()).length; return count ? Math.max(4, count / maxDayCount * 100) : 0 })()}%` }} />
+                  <span className="bar received" style={{height: `${d[1]}%`}}/>
+                  <span className="bar resolved" style={{height: `${d[2]}%`}}/>
                 </div>
-                <small>{day.label}</small>
+                <small>{d[0]}</small>
               </div>
             ))}
           </div>
-          <div className="chart-note"><Activity size={14}/>{isMr ? 'मागील ७ दिवसांतील जतन केलेल्या नोंदी; डेटाबेस बदलल्यावर चार्ट अद्यतनित होतो.' : 'Saved entries from the last 7 days. The chart refreshes when database records change.'}</div>
+          <div className="chart-note"><Activity size={14}/>{isMr ? 'लाइव्ह डेटाबेस सारण्या जोडल्यावर आकडे अद्यतनित होतील.' : 'Counts update as live database tables are connected.'}</div>
         </section>
         <section className="panel status-panel">
           <div className="panel-heading">
             <div><h2>{t.status}</h2><p>{isMr ? 'तक्रारींची स्थिती' : 'Complaint status breakdown'}</p></div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="text-button" onClick={() => void loadRecords()} disabled={chartLoading}>{chartLoading ? (isMr ? 'लोड होत आहे…' : 'Refreshing…') : (isMr ? 'रिफ्रेश' : 'Refresh chart')} <Activity size={13}/></button>
-              <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
-            </div>
+            <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
           </div>
-          {chartError && <p role="alert" className="chart-error">{chartError}</p>}
           <div className="donut-wrap">
-            <div className="donut" style={{ background: `conic-gradient(${(() => { const colors = ['#4a8eea', '#9d91ef', '#edbd60', '#50b88d']; let start = 0; return statusCounts.map((item, i) => { const end = start + (records.length ? item.count / records.length * 100 : 25); const part = `${colors[i]} ${start}% ${end}%`; start = end; return part }).join(', ') })()})` }}><div><strong>{String(records.length).padStart(2, '0')}</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
+            <div className="donut"><div><strong>00</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
             <div className="status-legend">
-              {statusCounts.map((item, i) => <div key={item.status}><i className={['dot-blue', 'dot-violet', 'dot-amber', 'dot-green'][i]}/><span>{isMr ? ({ 'Received': 'प्राप्त', 'Under inquiry': 'चौकशी सुरू', 'Investigation': 'तपास', 'Closed': 'बंद' } as Record<string, string>)[item.status] : item.status}</span><b>{String(item.count).padStart(2, '0')}</b></div>)}
+              <div><i className="dot-blue"/><span>{isMr ? 'खुले' : 'Open'}</span><b>00</b></div>
+              <div><i className="dot-violet"/><span>{isMr ? 'पडताळणी सुरू' : 'Under review'}</span><b>00</b></div>
+              <div><i className="dot-amber"/><span>{isMr ? 'प्रलंबित' : 'Pending'}</span><b>00</b></div>
+              <div><i className="dot-green"/><span>{isMr ? 'बंद' : 'Closed'}</span><b>00</b></div>
             </div>
           </div>
         </section>

@@ -1,9 +1,0 @@
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "thane-city-police-portal-test",
-  "compatibility_date": "2026-12-13",
-  "assets": {
-    "directory": "./dist"
-  },
-  "previews": {}
-}
