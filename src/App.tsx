@@ -111,7 +111,7 @@ const SECTIONS: Record<string, string[]> = {
   courts: ['Court date', 'Charge-sheet deadline', 'Summons', 'Warrant'],
 }
 
-type StoredFile = { name: string; view: string; download: string }
+type StoredFile = { name: string; view: string; download: string; owner_id?: string | null }
 
 function AppleFilePicker({ id, accept, disabled = false, label, hint, onSelect }: {
   id: string; accept: string; disabled?: boolean; label: string; hint: string;
@@ -132,7 +132,7 @@ function AppleFilePicker({ id, accept, disabled = false, label, hint, onSelect }
   </div>
 }
 
-function FileVault({ section, isMr = false }: { section: string; isMr?: boolean }) {
+function FileVault({ section, userId, isAdmin, isMr = false }: { section: string; userId: string; isAdmin: boolean; isMr?: boolean }) {
   const [files, setFiles] = useState<StoredFile[]>([])
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -141,7 +141,8 @@ function FileVault({ section, isMr = false }: { section: string; isMr?: boolean 
   const load = async () => {
     const { data, error } = await bucket().list(section, { limit: 100, sortBy: { column: 'name', order: 'desc' } })
     if (error) return setMsg(error.message)
-    const names = (data ?? []).filter(f => f.id).map(f => f.name)
+    const objects = (data ?? []).filter(f => f.id)
+    const names = objects.map(f => f.name)
     if (!names.length) return setFiles([])
     const paths = names.map(n => `${section}/${n}`)
     const [view, down] = await Promise.all([
@@ -149,9 +150,20 @@ function FileVault({ section, isMr = false }: { section: string; isMr?: boolean 
       bucket().createSignedUrls(paths, 3600, { download: true }),
     ])
     if (view.error || down.error) return setMsg((view.error || down.error)!.message)
-    setFiles(names.map((name, i) => ({ name, view: view.data[i].signedUrl, download: down.data[i].signedUrl })))
+    setFiles(names.map((name, i) => ({ name, view: view.data[i].signedUrl, download: down.data[i].signedUrl, owner_id: (objects[i] as { owner_id?: string | null }).owner_id })))
   }
   useEffect(() => { void load() }, [section])
+
+  const deleteFile = async (file: StoredFile) => {
+    if (!(isAdmin || file.owner_id === userId)) return setMsg(isMr ? 'फाइल हटवण्याची परवानगी नाही.' : 'You do not have permission to delete this file.')
+    if (!window.confirm(`${isMr ? 'ही फाइल हटवायची?' : 'Delete this file?'} ${file.name.replace(/^\\d+_/, '')}`)) return
+    setBusy(true)
+    const { error } = await bucket().remove([`${section}/${file.name}`])
+    setBusy(false)
+    if (error) return setMsg(error.message)
+    setMsg(isMr ? 'फाइल हटवली.' : 'File deleted.')
+    await load()
+  }
 
   const upload = async (input: HTMLInputElement) => {
     const file = input.files?.[0]
@@ -177,6 +189,7 @@ function FileVault({ section, isMr = false }: { section: string; isMr?: boolean 
       <span style={{ flex: 1, wordBreak: 'break-all' }}>{f.name.replace(/^\d+_/, '')}</span>
       {/\.pdf$/i.test(f.name) && <a href={f.view} target="_blank" rel="noreferrer">{isMr ? 'पहा' : 'View'}</a>}
       <a href={f.download}>{isMr ? 'डाउनलोड' : 'Download'}</a>
+      {(isAdmin || f.owner_id === userId) && <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteFile(f)}>{isMr ? 'फाइल हटवा' : 'Delete file'}</button>}
     </div>)}
   </section>
 }
@@ -381,7 +394,7 @@ function StationRegister({ userId, section, canImport, canAdminDelete, isMr = fa
       </div>)}
     </section>
     {canImport && <ImportRecords userId={userId} types={TYPES} stations={stations.map(x => x.name)} onDone={load} isMr={isMr} />}
-    <FileVault section={section} isMr={isMr} />
+    <FileVault section={section} userId={userId} isAdmin={canAdminDelete} isMr={isMr} />
   </div>
 }
 
