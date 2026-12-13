@@ -1129,7 +1129,7 @@ function AIAgentCentre({ isMr }: { isMr: boolean }) {
       <div className="integration-grid">
         {agentChoices.map(item => <button type="button" key={item.id} className={agent === item.id ? 'integration-card active' : 'integration-card'} onClick={() => setAgent(item.id)} style={{textAlign:'left',cursor:'pointer',color:'var(--text)',background:agent===item.id?'var(--panel-alt)':'var(--panel)'}}><span className="integration-icon"><Bot size={19}/></span><h3>{isMr ? item.mr : item.en}</h3><span className="muted">{agent===item.id ? (isMr ? 'निवडले' : 'Selected') : (isMr ? 'निवडण्यासाठी क्लिक करा' : 'Select agent')}</span></button>)}
       </div>
-      {!connections.length && <p role="status">{isMr ? 'चॅट सुरू करण्यासाठी Integration Hub मध्ये समर्थित AI provider ची API key जोडा.' : 'To start chatting, add a supported AI provider API key in the Integration Hub.'} <button type="button" className="secondary-button" onClick={() => window.dispatchEvent(new CustomEvent('portal-navigate', { detail: 'integrations' }))}>{isMr ? 'Integration Hub उघडा' : 'Open Integration Hub'}</button></p>}
+      {!connections.length && <p role="status">{isMr ? 'चॅट सुरू करण्यासाठी Integration Hub मध्ये समर्थित AI provider ची API key जोडा.' : 'To start chatting, add a supported AI provider API key in the Integration Hub.'}</p>}
       {connections.length > 0 && <label style={{display:'block',margin:'16px 0'}}>{isMr ? 'AI Provider' : 'AI provider'}<select value={provider} onChange={e => setProvider(e.target.value)} style={{display:'block',width:'100%',padding:10,marginTop:6,border:'1px solid var(--line)',borderRadius:8,background:'var(--panel)',color:'var(--text)'}}>{connections.map(id => <option key={id} value={id}>{id}</option>)}</select></label>}
       {history.length > 0 && <div className="panel" style={{padding:14,margin:'14px 0'}} aria-live="polite">{history.map((item,i) => <div key={i} style={{padding:'10px 0',borderBottom:'1px solid var(--line)',whiteSpace:'pre-wrap'}}><strong>{item.role==='user' ? (isMr?'तुम्ही':'You') : 'AI'}:</strong><p>{item.content}</p></div>)}</div>}
       <form onSubmit={e => void send(e)}>
@@ -1161,6 +1161,7 @@ function IntegrationsPage({ isMr }: any) {
     { id:'sarvam', name:'Sarvam AI', url:'https://dashboard.sarvam.ai/', desc:'Use credentials from an eligible Sarvam API account.', icon:BrainCircuit, oauth:'Not yet supported for live requests; credentials are not accepted yet.' }
   ]
   const [connections,setConnections] = useState<string[]>([])
+  const [apiKeys,setApiKeys] = useState<Record<string,string>>({})
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   const [messageError,setMessageError] = useState(false)
@@ -1184,6 +1185,12 @@ function IntegrationsPage({ isMr }: any) {
     const data = await callAi({action:'test',provider:id})
     if (data?.ok) { setMessage(data.message || 'Test successful.'); setMessageError(false) }
   }
+  const saveConnection = async (id:string) => {
+    const api_key = (apiKeys[id] || '').trim()
+    if (api_key.length < 8) { setMessage('Enter a valid API key.'); setMessageError(true); return }
+    const data = await callAi({action:'save',provider:id,api_key})
+    if (data?.ok) { setConnections(old=>old.includes(id)?old:[...old,id]); setApiKeys(old=>({...old,[id]:''})); setMessage('API key encrypted and saved. Test the connection before use.'); setMessageError(false) }
+  }
   return (
     <div className="page-stack">
       <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'वैयक्तिक AI जोडणी' : 'Personal AI connections'}</strong><p>{isMr ? 'प्रत्येक वापरकर्ता स्वतःची API की जोडतो. की सर्व्हरवर एन्क्रिप्ट करून ठेवली जाते.' : 'Each signed-in user manages their own API keys. Keys are encrypted before server-side storage and are never displayed again.'}</p></div></div>
@@ -1196,7 +1203,7 @@ function IntegrationsPage({ isMr }: any) {
               <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{connected?'Connected':'Not connected'}</span></div>
               <h3>{it.name}</h3><p>{it.desc}</p><p className="muted" style={{fontSize:12}}>{it.oauth}</p>
               <div className="integration-bottom"><a href={it.url} target="_blank" rel="noreferrer">Provider dashboard <ExternalLink size={14}/></a>
-                {connected ? <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" className="secondary-button" disabled={busy} onClick={()=>void testConnection(it.id)}>Test</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>void disconnect(it.id)}>Disconnect</button></div> : <span className="muted">Setup required</span>}
+                {connected ? <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" className="secondary-button" disabled={busy} onClick={()=>void testConnection(it.id)}>Test</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>void disconnect(it.id)}>Disconnect</button></div> : <div style={{display:'flex',gap:8,flexWrap:'wrap',width:'100%'}}><input type="password" autoComplete="off" aria-label={`${it.name} API key`} placeholder="Paste API key" value={apiKeys[it.id] || ''} onChange={e=>setApiKeys(old=>({...old,[it.id]:e.target.value}))} style={{minWidth:0,flex:'1 1 160px',padding:8,border:'1px solid var(--line)',borderRadius:7,background:'var(--panel)',color:'var(--text)'}}/><button type="button" className="secondary-button" disabled={busy || !(apiKeys[it.id] || '').trim()} onClick={()=>void saveConnection(it.id)}>Connect</button></div>}
               </div>
             </div>
           })}
