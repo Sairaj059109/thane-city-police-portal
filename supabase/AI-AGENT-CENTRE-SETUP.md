@@ -1,41 +1,29 @@
-# AI Agent Centre setup
+# AI Agent Centre — zero-budget mode
 
-The AI Agent Centre is a prototype and must not be used with confidential police, personnel, citizen, evidence, or real case data.
+This feature is configured for a **zero-budget deployment**. The app enables only Gemini, Groq, and OpenRouter provider integrations. These services may offer free tiers or free models, but availability, eligibility, quotas, and terms can change; none is guaranteed unlimited or permanently free.
 
-## Prerequisites
+## Strict no-payment rules
 
-1. Configure the project's Supabase URL and publishable/anon key in the frontend deployment settings. Never put a service-role key in a `VITE_*` variable.
-2. Apply `supabase/migrations/202612130004_user_ai_connections.sql` in the intended Supabase project if it has not already been applied.
-3. Configure the Edge Function encryption secret. Generate a unique random secret of at least 32 characters using a trusted password generator; do not commit it to Git.
-4. Deploy the Edge Function after updating the code.
+- Do not enter payment details, purchase credits, enable paid billing, or upgrade an AI provider.
+- On OpenRouter, select a model explicitly labelled free. Do not select paid models.
+- If a provider requests payment, returns a payment-required/quota error, or its free offer is unavailable, stop using that provider. The app does not upgrade accounts or automatically retry.
+- OpenAI API, Anthropic API, Cohere, Cloudflare AI and Sarvam integrations are disabled in this version. No paid model endpoint is enabled by the app.
+- This app cannot guarantee a third-party service will remain free forever.
 
-Example commands from a trusted administrator workstation:
+## Deployment without paid upgrades
 
-```sh
-supabase secrets set AI_CONNECTION_ENCRYPTION_KEY='REPLACE_WITH_A_RANDOM_SECRET_OF_AT_LEAST_32_CHARACTERS'
-supabase functions deploy user-ai-connections
-```
+1. Keep GitHub, Cloudflare, and Supabase on their existing free plans and monitor each service's quotas.
+2. Apply `supabase/migrations/202612130004_user_ai_connections.sql` to the intended Supabase project if not already applied.
+3. Configure `AI_CONNECTION_ENCRYPTION_KEY` as a Supabase Edge Function secret, using a random secret of at least 32 characters. Never commit or share it.
+4. Deploy the `user-ai-connections` Edge Function.
+5. Test with synthetic, non-sensitive prompts and stop if any provider requires payment.
 
-Do not paste the real secret into chat, issues, source files, or screenshots. If a secret was exposed, rotate it and understand that existing encrypted API keys may need to be reconnected.
+## AI connection setup
 
-## Connecting a provider
+A signed-in user provides their own API key for an enabled provider. The Edge Function encrypts the key with AES-GCM before storing it. Provider credentials are never returned to the browser after saving. Each authenticated user is limited to 20 requests per provider per UTC day by this application; provider quotas can be lower.
 
-A signed-in user opens **Integration Hub**, pastes their own provider API key, and selects **Connect**. The Edge Function encrypts the key with AES-GCM before storing it. The key is not returned to the browser after saving. Users can test or disconnect a provider from the same page.
+## Safety
 
-The AI chat action currently supports Gemini, Groq, OpenRouter, OpenAI API, Anthropic API, and Cohere. Cloudflare Workers AI and Sarvam connection entries are not enabled for chat yet. Provider model IDs and free-tier availability can change; check the provider dashboard before use.
-
-## Safety and limits
-
-- Each authenticated user is limited to 20 AI/test requests per provider per UTC day. This is a conservative application limit, not a provider quota or guarantee of free usage.
-- Requests stop when the provider reports a quota, payment, or authentication error. The application does not upgrade accounts or automatically retry.
-- Do not send confidential information to an external AI unless the department has explicitly approved the provider, data handling, and use case.
-- Responses may be incorrect or outdated. Verify legal information against current official sources.
+- Do not submit confidential police, personnel, citizen, evidence, or real case data to external AI without explicit departmental approval.
+- Responses may be inaccurate; verify legal and operational information against official sources.
 - This feature does not connect to CCTNS, ICJS, or any government police system.
-
-## Validation before enabling
-
-- Test with synthetic prompts using a dedicated approved test account.
-- Verify the encryption secret is present and that the function cannot list or modify another user's connection.
-- Confirm provider keys never appear in browser responses or logs.
-- Confirm daily request limits, disconnect behavior, and quota errors.
-- Obtain the appropriate departmental security and data-handling approval before any real operational use.
