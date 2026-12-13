@@ -1236,6 +1236,88 @@ function Root() {
 
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
+  // Session policy: 15 minutes without activity, 8 hours maximum per browser tab.
+  // Timestamps live only in sessionStorage and are cleared when the tab session ends.
+  useEffect(() => {
+    if (!userId) {
+      sessionStorage.removeItem('tcp-session-started-at')
+      sessionStorage.removeItem('tcp-session-last-active-at')
+      return
+    }
+
+    const idleLimitMs = 15 * 60 * 1000
+    const maximumSessionMs = 8 * 60 * 60 * 1000
+    const now = Date.now()
+    let startedAt = Number(sessionStorage.getItem('tcp-session-started-at'))
+    let lastActiveAt = Number(sessionStorage.getItem('tcp-session-last-active-at'))
+    if (!Number.isFinite(startedAt) || startedAt <= 0) {
+      startedAt = now
+      sessionStorage.setItem('tcp-session-started-at', String(startedAt))
+    }
+    if (!Number.isFinite(lastActiveAt) || lastActiveAt <= 0) {
+      lastActiveAt = now
+      sessionStorage.setItem('tcp-session-last-active-at', String(lastActiveAt))
+    }
+
+    let idleTimer = 0
+    let maximumTimer = 0
+    let expired = false
+
+    const expireSession = () => {
+      if (expired) return
+      expired = true
+      window.clearTimeout(idleTimer)
+      window.clearTimeout(maximumTimer)
+      sessionStorage.removeItem('tcp-session-started-at')
+      sessionStorage.removeItem('tcp-session-last-active-at')
+      void supabase.auth.signOut().finally(() => {
+        setUserId(null)
+        setUserEmail(null)
+        setProfile(null)
+        setLoadedFor(null)
+        setFeedback(loginMr ? 'सुरक्षेसाठी सत्र कालबाह्य झाले. पुन्हा साइन इन करा.' : 'Your session expired for security. Please sign in again.')
+      })
+    }
+
+    const scheduleExpiry = () => {
+      if (expired) return
+      window.clearTimeout(idleTimer)
+      window.clearTimeout(maximumTimer)
+      const current = Date.now()
+      const idleRemaining = idleLimitMs - (current - Number(sessionStorage.getItem('tcp-session-last-active-at')))
+      const maximumRemaining = maximumSessionMs - (current - Number(sessionStorage.getItem('tcp-session-started-at')))
+      if (idleRemaining <= 0 || maximumRemaining <= 0) {
+        expireSession()
+        return
+      }
+      idleTimer = window.setTimeout(expireSession, idleRemaining)
+      maximumTimer = window.setTimeout(expireSession, maximumRemaining)
+    }
+
+    const markActivity = () => {
+      if (expired) return
+      sessionStorage.setItem('tcp-session-last-active-at', String(Date.now()))
+      scheduleExpiry()
+    }
+
+    // Check elapsed time on load/return, so refreshing or backgrounding the tab
+    // cannot silently restart the inactivity or maximum-session clock.
+    scheduleExpiry()
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'touchstart', 'click']
+    events.forEach(eventName => window.addEventListener(eventName, markActivity, { passive: true }))
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') scheduleExpiry()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      window.clearTimeout(idleTimer)
+      window.clearTimeout(maximumTimer)
+      events.forEach(eventName => window.removeEventListener(eventName, markActivity))
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [userId, loginMr])
+
   const fetchProfile = async (uid: string) => {
     setProfileError(null)
     const { data, error } = await supabase
