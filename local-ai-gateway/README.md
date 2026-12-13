@@ -47,23 +47,25 @@ curl http://127.0.0.1:8787/v1/chat/completions -H "Content-Type: application/jso
 
 Expected: HTTP 200 and an OpenAI-compatible `choices[0].message.content` response. The first response can take longer while the model loads.
 
-## Optional remote access using Cloudflare Tunnel
+## Optional remote access without a paid Zero Trust setup (Quick Tunnel)
 
-Do not expose Ollama directly or open router ports. To use a Cloudflare Tunnel:
+Cloudflare Quick Tunnels provide a temporary HTTPS URL without creating a named tunnel or paying for a Zero Trust plan. The URL is temporary and may change after restart. This is suitable for controlled testing, not a permanent production endpoint.
 
-1. In Cloudflare Zero Trust, create a Tunnel and configure a public hostname. Set its service/origin to `http://gateway:8787` because the tunnel container shares the Compose network.
-2. Copy the tunnel token into `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. Do not commit it.
-3. Change `ALLOWED_ORIGINS` to the exact HTTPS origin of the portal (origin only, no path), then restart the stack.
-4. Create a Cloudflare Access Service Auth policy for the hostname and create a service token. Do not rely on HTTPS alone.
-5. Start the tunnel profile with `docker compose --profile tunnel up -d`.
+1. Keep Docker Compose running and confirm `http://127.0.0.1:8787/health` returns `{"status":"ok"}`.
+2. Install/run `cloudflared` on the same Windows PC. Open a separate PowerShell window and run:
 
-For the portal's server-side connection, set these Supabase Edge Function secrets (never in frontend variables):
-- `LOCAL_AI_GATEWAY_URL`: the HTTPS tunnel hostname.
-- `LOCAL_AI_GATEWAY_TOKEN`: the same strong token as `AI_GATEWAY_TOKEN`.
-- `LOCAL_AI_CF_ACCESS_CLIENT_ID` and `LOCAL_AI_CF_ACCESS_CLIENT_SECRET`: the Cloudflare Access service token credentials.
-- Optional `LOCAL_AI_MODEL`: defaults to `qwen2.5:3b`.
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:8787
+   ```
 
-The Edge Function sends the Cloudflare Access service credentials and the gateway bearer token server-side. **Never put any of these secrets in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a public browser request.** The local provider appears in the AI Agent Centre only after the gateway URL and all required server-side credentials are configured. Keep the tunnel off until the Access policy and service token are configured and tested.
+3. Wait for the output containing a URL ending in `.trycloudflare.com`. Keep this window open. Do not share the URL publicly; stop the tunnel with Ctrl+C when finished.
+4. In Supabase Edge Function secrets, set:
+   - `LOCAL_AI_GATEWAY_URL`: the full HTTPS Quick Tunnel URL (no path).
+   - `LOCAL_AI_GATEWAY_TOKEN`: the same strong secret as `AI_GATEWAY_TOKEN` in the local `.env`.
+   - Optional `LOCAL_AI_MODEL`: defaults to `qwen2.5:3b`.
+5. Redeploy the `user-ai-connections` Supabase Edge Function after changing its code/secrets, if it is not already deployed with the current branch changes.
+
+The Edge Function sends the gateway bearer token server-side. The token must be long and random (at least 32 characters), and must never be placed in frontend JavaScript, a Vite `VITE_*` variable, public GitHub files, or a browser request. Quick Tunnel does not provide Cloudflare Access policy protection; the gateway's bearer token is therefore essential. Use only synthetic, non-sensitive test prompts and stop the tunnel when not using it. The local provider appears in the portal only when the server-side gateway URL and token are configured.
 
 ## Security controls
 
