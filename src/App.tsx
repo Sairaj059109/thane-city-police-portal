@@ -459,7 +459,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
     <div className="app-shell">
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/400/h/400/theme/dark/icon.jpeg?c=1bxid64Mup7aczewSAYMX&t=1776581591069" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
           <div className="brand-copy"><strong>THANE CITY POLICE</strong><span>DIGITAL WORKSPACE</span></div>
           <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}><X size={18}/></button>
         </div>
@@ -1234,7 +1234,7 @@ function Root() {
       <style>{loginCss}</style>
       <section className="login-side">
         <div className="brand">
-          <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/400/h/400/theme/dark/icon.jpeg?c=1bxid64Mup7aczewSAYMX&t=1776581591069" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
           <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
         </div>
         <h2>{loginMr ? 'ठाणे शहर पोलीस कार्यसंचालन पोर्टल' : 'Thane City Police Operations Portal'}</h2>
