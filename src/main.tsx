@@ -3,6 +3,16 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles.css'
 
+// Register the minimal PWA service worker under the GitHub Pages project path.
+// It does not cache portal content or any Supabase/authentication responses.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((error) => {
+      console.warn('PWA service worker registration failed:', error)
+    })
+  })
+}
+
 class PortalErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
 
