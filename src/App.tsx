@@ -1048,8 +1048,6 @@ function IntegrationsPage({ isMr }: any) {
     { id:'sarvam', name:'Sarvam AI', url:'https://dashboard.sarvam.ai/', desc:'Use credentials from an eligible Sarvam API account.', icon:BrainCircuit, oauth:'Not yet supported for live requests; credentials are not accepted yet.' }
   ]
   const [connections,setConnections] = useState<string[]>([])
-  const [provider,setProvider] = useState('gemini')
-  const [apiKey,setApiKey] = useState('')
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
   const [messageError,setMessageError] = useState(false)
@@ -1065,11 +1063,6 @@ function IntegrationsPage({ isMr }: any) {
     if (data?.connections) setConnections(data.connections.map((x:any)=>x.provider))
   }
   useEffect(() => { void loadConnections() }, [])
-  const saveConnection = async (e:FormEvent) => {
-    e.preventDefault()
-    const data = await callAi({action:'save',provider,api_key:apiKey})
-    if (data?.ok) { setApiKey(''); setMessage(isMr?'API की सुरक्षितपणे जतन झाली.':'API key saved encrypted on the server.'); setMessageError(false); await loadConnections() }
-  }
   const disconnect = async (id:string) => {
     const data = await callAi({action:'disconnect',provider:id})
     if (data?.ok) { setConnections(old=>old.filter(x=>x!==id)); setMessage(isMr?'जोडणी काढली.':'Connection removed.'); setMessageError(false) }
@@ -1078,20 +1071,9 @@ function IntegrationsPage({ isMr }: any) {
     const data = await callAi({action:'test',provider:id})
     if (data?.ok) { setMessage(data.message || 'Test successful.'); setMessageError(false) }
   }
-  const fieldStyle = { display:'block', width:'100%', padding:11, border:'1px solid var(--line)', borderRadius:9, background:'var(--surface)', color:'var(--text)', marginTop:6 }
   return (
     <div className="page-stack">
       <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'वैयक्तिक AI जोडणी' : 'Personal AI connections'}</strong><p>{isMr ? 'प्रत्येक वापरकर्ता स्वतःची API की जोडतो. की सर्व्हरवर एन्क्रिप्ट करून ठेवली जाते.' : 'Each signed-in user manages their own API keys. Keys are encrypted before server-side storage and are never displayed again.'}</p></div></div>
-      <section className="panel" style={{padding:18}}>
-        <div className="panel-heading"><div><h2>{isMr?'AI प्रदाता जोडा':'Connect an AI provider'}</h2><p>{isMr?'API की तुमच्या प्रदात्याच्या अधिकृत डॅशबोर्डमधून तयार करा.':'Create a key in the provider’s official dashboard. ChatGPT/Claude consumer logins are not API keys.'}</p></div><span className="connection-pill link-only"><i/>{isMr?'वैयक्तिक खाते':'Per-user account'}</span></div>
-        <form onSubmit={saveConnection} style={{maxWidth:680}}>
-          <label>{isMr?'AI प्रदाता':'AI provider'}<select value={provider} onChange={e=>setProvider(e.target.value)} style={fieldStyle}>{cloudAi.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>
-          <label style={{display:'block',marginTop:14}}>{isMr?'API की':'API key'}<input type="password" autoComplete="new-password" value={apiKey} onChange={e=>setApiKey(e.target.value)} required minLength={8} maxLength={4096} placeholder="Paste your provider API key" style={fieldStyle}/></label>
-          <p className="muted" style={{fontSize:12}}>Do not paste keys into chat or GitHub. Keys are sent only to the authenticated server function and stored encrypted. Only add a key if your department permits this provider.</p>
-          <button className="primary-button" type="submit" disabled={busy || !apiKey.trim()}>{busy?'Working…':isMr?'सुरक्षितपणे जतन करा':'Save encrypted key'}</button>
-        </form>
-        {message && <p role="status" style={{marginTop:12,color:messageError?'var(--danger)':'var(--success)'}}>{message}</p>}
-      </section>
       <section className="panel" style={{padding:18}}>
         <div className="panel-heading"><div><h2>{isMr?'तुमच्या जोडण्या':'Your AI connections'}</h2><p>Free usage is not guaranteed. Requests stop on provider quota/payment errors; this portal will not upgrade or retry automatically.</p></div></div>
         <div className="integration-grid">
