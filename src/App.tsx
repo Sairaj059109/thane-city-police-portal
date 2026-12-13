@@ -415,6 +415,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   const [sendingAdminMessage, setSendingAdminMessage] = useState(false)
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState('')
+  const isMr = lang === 'mr'
 
   useEffect(() => { let alive = true; void (async () => { const { data } = await supabase.auth.getUser(); const path = data.user?.user_metadata?.avatar_path as string | undefined; if (path) { const { data: signed } = await supabase.storage.from('station-files').createSignedUrl(path, 3600); if (alive) setAvatarUrl(signed?.signedUrl || '') } else if (alive) setAvatarUrl('') })(); return () => { alive = false } }, [profile.id, profile.full_name])
 
@@ -441,7 +442,6 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
 
   const t = copy[lang]
-  const isMr = lang === 'mr'
   const isAdmin = profile.role === 'admin'
 
   const filteredNav = nav
