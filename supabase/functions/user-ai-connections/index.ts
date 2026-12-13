@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Content-Type": "application/json" };
-const providers = new Set(["gemini","groq","openrouter","cloudflare","cohere","openai","anthropic","sarvam"]);
+const providers = new Set(["gemini","groq","openrouter"]);
 const json = (body: unknown, status=200) => new Response(JSON.stringify(body), { status, headers: cors });
 const enc = new TextEncoder();
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -71,10 +71,7 @@ Deno.serve(async req => {
       if (provider === "gemini") { endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(key); payload = { contents:[{parts:[{text:"Reply with exactly: Connection successful"}]}] }; }
       else if (provider === "groq") { endpoint = "https://api.groq.com/openai/v1/chat/completions"; headers = { Authorization:"Bearer "+key }; payload = { model:"llama-3.1-8b-instant", messages:[{role:"user",content:"Reply with exactly: Connection successful"}], max_tokens:20 }; }
       else if (provider === "openrouter") { endpoint = "https://openrouter.ai/api/v1/chat/completions"; headers = { Authorization:"Bearer "+key }; payload = { model:"openrouter/free", messages:[{role:"user",content:"Reply with exactly: Connection successful"}], max_tokens:20 }; }
-      else if (provider === "openai") { endpoint = "https://api.openai.com/v1/chat/completions"; headers = { Authorization:"Bearer "+key }; payload = { model:"gpt-4o-mini", messages:[{role:"user",content:"Reply with exactly: Connection successful"}], max_tokens:20 }; }
-      else if (provider === "anthropic") { endpoint = "https://api.anthropic.com/v1/messages"; headers = { "x-api-key":key, "anthropic-version":"2023-06-01" }; payload = { model:"claude-3-5-haiku-latest", max_tokens:20, messages:[{role:"user",content:"Reply with exactly: Connection successful"}] }; }
-      else if (provider === "cohere") { endpoint = "https://api.cohere.com/v2/chat"; headers = { Authorization:"Bearer "+key }; payload = { model:"command-r7b-12-2024", messages:[{role:"user",content:"Reply with exactly: Connection successful"}] }; }
-      else return json({ error:"Test requests are not enabled for this provider yet. Its API/plan must be verified before activation." },501);
+      else return json({ error:"Only Gemini, Groq, and OpenRouter are enabled in zero-budget mode. Stop if a provider requests payment; no paid upgrade or retry is available." },501);
       const response = await fetch(endpoint,{ method:"POST",headers:{ "Content-Type":"application/json",...headers },body:JSON.stringify(payload) });
       const { error:countError } = await admin.from("user_ai_usage").upsert({ user_id:user.id,provider,usage_date:new Date().toISOString().slice(0,10),request_count:(usage?.request_count || 0)+1 },{ onConflict:"user_id,provider,usage_date" });
       if (countError) throw countError;
@@ -126,17 +123,8 @@ Deno.serve(async req => {
       } else if (provider === "openrouter") {
         endpoint = "https://openrouter.ai/api/v1/chat/completions"; headers = {Authorization:"Bearer "+key};
         payload = {model:"openrouter/free",messages:[{role:"system",content:system},...messages],max_tokens:1200,temperature:0.2};
-      } else if (provider === "openai") {
-        endpoint = "https://api.openai.com/v1/chat/completions"; headers = {Authorization:"Bearer "+key};
-        payload = {model:"gpt-4o-mini",messages:[{role:"system",content:system},...messages],max_tokens:1200,temperature:0.2};
-      } else if (provider === "anthropic") {
-        endpoint = "https://api.anthropic.com/v1/messages"; headers = {"x-api-key":key,"anthropic-version":"2023-06-01"};
-        payload = {model:"claude-3-5-haiku-latest",system,max_tokens:1200,messages:messages.map(m=>({role:m.role,content:m.content}))};
-      } else if (provider === "cohere") {
-        endpoint = "https://api.cohere.com/v2/chat"; headers = {Authorization:"Bearer "+key};
-        payload = {model:"command-r7b-12-2024",preamble:system,messages:messages.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content}))};
       } else {
-        return json({ error:"Chat is not enabled for this provider yet. Choose Gemini, Groq, OpenRouter, OpenAI, Anthropic, or Cohere." },501);
+        return json({ error:"Only Gemini, Groq, and OpenRouter are enabled in zero-budget mode. Use only a provider account/model explicitly available at no cost; no paid upgrade or retry is available." },501);
       }
       const response = await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(payload)});
       const { error:countError } = await admin.from("user_ai_usage").upsert({user_id:user.id,provider,usage_date:today,request_count:(usage?.request_count||0)+1},{onConflict:"user_id,provider,usage_date"});
