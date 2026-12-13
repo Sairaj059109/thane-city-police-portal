@@ -99,7 +99,7 @@ const laws = [
   { title: 'Maharashtra Police Act, 1951', mr: 'महाराष्ट्र पोलीस अधिनियम, १९५१', category: 'Maharashtra', description: 'State police legislation. Confirm amendments and applicable rules from official sources.', pdf: 'Maharashtra Police Act, 1951.pdf' }
 ]
 
-type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null }
+type Entry = { id: number; entry_type: string; title: string; details: string; status: string; created_at: string; station: string | null; created_by?: string | null }
 type Station = { name: string; zone: string }
 const STATUSES = ['Received', 'Under inquiry', 'Investigation', 'Closed']
 const SECTIONS: Record<string, string[]> = {
@@ -283,7 +283,7 @@ function ImportRecords({ userId, types, stations, onDone, isMr = false }: { user
   </section>
 }
 
-function StationRegister({ userId, section, canImport, isMr = false }: { userId: string; section: string; canImport: boolean; isMr?: boolean }) {
+function StationRegister({ userId, section, canImport, canAdminDelete, isMr = false }: { userId: string; section: string; canImport: boolean; canAdminDelete: boolean; isMr?: boolean }) {
   const TYPES = SECTIONS[section]
   const [rows, setRows] = useState<Entry[]>([])
   const [type, setType] = useState(TYPES[0])
@@ -376,7 +376,7 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
         <small>{r.station ?? (isMr ? 'पोलीस ठाणे नाही' : 'No station')} · {new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
           <label>{isMr ? 'स्थिती' : 'Status'} <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
-          <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>{isMr ? 'नोंद हटवा' : 'Delete entry'}</button>
+          {(canAdminDelete || r.created_by === userId) && <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>{isMr ? 'नोंद हटवा' : 'Delete entry'}</button>}
         </div>
       </div>)}
     </section>
@@ -653,7 +653,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
               go={go}
             />
           )}
-          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} isMr={isMr} />}
+          {page in SECTIONS && <StationRegister key={page} section={page} userId={profile.id} canImport={profile.role === 'admin'} canAdminDelete={profile.role === 'admin'} isMr={isMr} />}
           {page === 'law' && <LawPage isMr={isMr} query={lawQuery} setQuery={setLawQuery} records={filteredLaws} />}
           {page === 'topics' && <TopicPdfLibrary isMr={isMr} isAdmin={isAdmin} />}
           {page === 'documents' && <DocumentsPage isMr={isMr} />}
