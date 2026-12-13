@@ -239,7 +239,3 @@ input[aria-label="Search topics"]:focus {
 .app-shell[data-theme="dark"] .stat-icon.amber,.app-shell[data-theme="dark"] .quick-icon.amber{background:#3b2d18;color:#fcd34d}
 .app-shell[data-theme="dark"] .stat-icon.green,.app-shell[data-theme="dark"] .quick-icon.green{background:#163328;color:#86efac}
 @media(max-width:600px){.appearance-panel{right:12px;top:58px}.theme-options,.accent-options{grid-template-columns:1fr 1fr}}
-
-/* Appearance settings: keyboard focus and small-screen usability */
-.theme-choice:focus-visible,.accent-swatch:focus-visible,.appearance-trigger:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:3px}
-.appearance-panel{max-height:calc(100dvh - 84px);overflow-y:auto}
