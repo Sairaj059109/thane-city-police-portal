@@ -254,7 +254,7 @@ function StationRegister({ userId, section, canImport }: { userId: string; secti
 
   const setStatus = async (id: number, status: string) => {
     const { data, error } = await supabase.from('station_records').update({ status }).eq('id', id).select()
-    setMsg(error ? error.message : data?.length ? `${ref(id)} updated.` : 'Only the creator or an admin can change this entry.')
+    setMsg(error ? `Update failed: ${error.message}` : data?.length ? `${ref(id)} updated.` : 'No row was updated. Check that you created this entry and that the database UPDATE policy allows it.')
     await load()
   }
 
@@ -301,7 +301,7 @@ function StationRegister({ userId, section, canImport }: { userId: string; secti
         <small>{new Date(r.created_at).toLocaleString('en-IN')}</small>{' '}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
           <label>Status <select aria-label="Status" value={r.status} onChange={e => void setStatus(r.id, e.target.value)}>{STATUSES.map(x => <option key={x}>{x}</option>)}</select></label>
-          <button type="button" className="text-button" disabled={busy} onClick={() => void deleteEntry(r.id)} style={{ color: 'var(--danger, #dc2626)' }}>Delete entry</button>
+          <button type="button" className="delete-entry-button" disabled={busy} onClick={() => void deleteEntry(r.id)} aria-label={`Delete ${ref(r.id)}`}>Delete entry</button>
         </div>
       </div>)}
     </section>
@@ -508,17 +508,32 @@ function PortalWorkspace({ profile, onSignOut }: { profile: OfficerProfile; onSi
 
 function Dashboard({ t, isMr, modules, go }: any) {
   const [records, setRecords] = useState<Entry[]>([])
-  useEffect(() => {
-    let active = true
-    const loadRecords = async () => {
-      const { data, error } = await supabase.from('station_records').select('id, entry_type, title, details, status, created_at').order('created_at', { ascending: false }).limit(1000)
-      if (!error && active) setRecords((data ?? []) as Entry[])
+  const [chartLoading, setChartLoading] = useState(false)
+  const [chartError, setChartError] = useState('')
+  const loadRecords = async () => {
+    setChartLoading(true)
+    const { data, error } = await supabase.from('station_records').select('id, entry_type, title, details, status, created_at').order('created_at', { ascending: false }).limit(1000)
+    setChartLoading(false)
+    if (error) {
+      setChartError(`Unable to load chart data: ${error.message}`)
+      return
     }
+    setChartError('')
+    setRecords((data ?? []) as Entry[])
+  }
+  useEffect(() => {
     void loadRecords()
     const channel = supabase.channel('dashboard-station-records')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, () => { void loadRecords() })
       .subscribe()
-    return () => { active = false; void supabase.removeChannel(channel) }
+    const refreshOnFocus = () => { if (document.visibilityState === 'visible') void loadRecords() }
+    window.addEventListener('focus', refreshOnFocus)
+    document.addEventListener('visibilitychange', refreshOnFocus)
+    return () => {
+      void supabase.removeChannel(channel)
+      window.removeEventListener('focus', refreshOnFocus)
+      document.removeEventListener('visibilitychange', refreshOnFocus)
+    }
   }, [])
 
   const pendingCount = records.filter(r => r.status !== 'Closed').length
@@ -584,10 +599,14 @@ function Dashboard({ t, isMr, modules, go }: any) {
         <section className="panel status-panel">
           <div className="panel-heading">
             <div><h2>{t.status}</h2><p>{isMr ? 'तक्रारींची स्थिती' : 'Complaint status breakdown'}</p></div>
-            <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button type="button" className="text-button" onClick={() => void loadRecords()} disabled={chartLoading}>{chartLoading ? (isMr ? 'लोड होत आहे…' : 'Refreshing…') : (isMr ? 'रिफ्रेश' : 'Refresh chart')} <Activity size={13}/></button>
+              <button className="text-button" onClick={() => go('complaints')}>{t.viewAll} <ExternalLink size={13}/></button>
+            </div>
           </div>
+          {chartError && <p role="alert" className="chart-error">{chartError}</p>}
           <div className="donut-wrap">
-            <div className="donut"><div><strong>{String(records.length).padStart(2, '0')}</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
+            <div className="donut" style={{ background: `conic-gradient(${(() => { const colors = ['#4a8eea', '#9d91ef', '#edbd60', '#50b88d']; let start = 0; return statusCounts.map((item, i) => { const end = start + (records.length ? item.count / records.length * 100 : 25); const part = `${colors[i]} ${start}% ${end}%`; start = end; return part }).join(', ') })()})` }}><div><strong>{String(records.length).padStart(2, '0')}</strong><span>{isMr ? 'एकूण' : 'total'}</span></div></div>
             <div className="status-legend">
               {statusCounts.map((item, i) => <div key={item.status}><i className={['dot-blue', 'dot-violet', 'dot-amber', 'dot-green'][i]}/><span>{isMr ? ({ 'Received': 'प्राप्त', 'Under inquiry': 'चौकशी सुरू', 'Investigation': 'तपास', 'Closed': 'बंद' } as Record<string, string>)[item.status] : item.status}</span><b>{String(item.count).padStart(2, '0')}</b></div>)}
             </div>
