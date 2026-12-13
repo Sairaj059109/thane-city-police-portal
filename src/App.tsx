@@ -7,12 +7,13 @@ import {
   MessageSquareText, Plug, Scale, Search, Shield, ShieldCheck, Users, X
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
+import PersonnelOperationsSuite from './PersonnelOperationsSuite'
 
 type Lang = 'en' | 'mr'
 type PageKey =
   | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
-  | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'users' | 'admin'
+  | 'documents' | 'leave' | 'tasks' | 'suite' | 'security' | 'integrations' | 'users' | 'admin'
 type IconType = typeof Home
 
 const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string }[] = [
@@ -28,6 +29,7 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'documents', icon: FolderLock, en: 'Document vault', mr: 'दस्तऐवज संग्रह', group: 'ADMINISTRATION' },
   { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
+  { key: 'suite', icon: Activity, en: 'Personnel Operations Suite', mr: 'कर्मचारी कार्यसंचालन केंद्र', group: 'ADMINISTRATION' },
   { key: 'security', icon: ShieldCheck, en: 'Security & access', mr: 'सुरक्षा व प्रवेश', group: 'ADMINISTRATION' },
   { key: 'integrations', icon: Plug, en: 'Integration hub', mr: 'एकत्रीकरण केंद्र', group: 'ADMINISTRATION' },
   { key: 'users', icon: Users, en: 'User management', mr: 'वापरकर्ता व्यवस्थापन', group: 'ADMINISTRATION' },
@@ -672,6 +674,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           {page === 'documents' && <DocumentsPage isMr={isMr} />}
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
+          {page === 'suite' && <PersonnelOperationsSuite profile={profile} isMr={isMr} />}
           {page === 'security' && <SecurityPage isMr={isMr} />}
           {page === 'integrations' && <IntegrationsPage isMr={isMr} />}
           {(page === 'admin' || page === 'users') && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
