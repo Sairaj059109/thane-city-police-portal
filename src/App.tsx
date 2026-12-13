@@ -452,6 +452,14 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   const [adminMessageStatus, setAdminMessageStatus] = useState('')
   const [sendingAdminMessage, setSendingAdminMessage] = useState(false)
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>(() => localStorage.getItem('tcp-portal-theme') === 'dark' ? 'dark' : 'light')
+  const [accentColor, setAccentColor] = useState(() => {
+    const saved = localStorage.getItem('tcp-portal-accent')
+    return ['blue','purple','teal','green','orange','pink','red','gold'].includes(saved || '') ? saved! : 'blue'
+  })
+  useEffect(() => { localStorage.setItem('tcp-portal-theme', themeMode) }, [themeMode])
+  useEffect(() => { localStorage.setItem('tcp-portal-accent', accentColor) }, [accentColor])
   const [avatarUrl, setAvatarUrl] = useState('')
   const isMr = lang === 'mr'
 
@@ -519,7 +527,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   ]
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={themeMode} data-accent={accentColor}>
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
@@ -595,10 +603,35 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
             <button className="icon-button notification-button" aria-label={isMr ? 'सूचना' : 'Notifications'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(!notificationsOpen)}>
               <Bell size={18}/>{notifications.length > 0 && <i/>}
             </button>
+            <button className="icon-button appearance-trigger" aria-label={isMr ? 'थीम आणि रंग' : 'Theme and colors'} title={isMr ? 'थीम आणि रंग' : 'Theme and colors'} aria-expanded={appearanceOpen} onClick={() => setAppearanceOpen(!appearanceOpen)}><Settings size={18}/></button>
             <button className="top-avatar profile-trigger" onClick={() => setProfileEditorOpen(true)} aria-label={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"} title={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"}>{avatarUrl ? <img src={avatarUrl} alt="" /> : initials}</button>
           </div>
         </header>
 
+        {appearanceOpen && (
+          <section className="appearance-panel" aria-label={isMr ? 'दिसण्याच्या सेटिंग्ज' : 'Appearance settings'}>
+            <div className="appearance-heading"><div><strong>{isMr ? 'थीम आणि रंग' : 'Theme & colors'}</strong><small>{isMr ? 'तुमच्या आवडीनुसार पोर्टल बदला' : 'Personalize your workspace'}</small></div><button className="icon-button" onClick={() => setAppearanceOpen(false)} aria-label={isMr ? 'बंद करा' : 'Close'}><X size={16}/></button></div>
+            <span className="appearance-label">{isMr ? 'थीम' : 'Theme'}</span>
+            <div className="theme-options">
+              <button className={themeMode === 'light' ? 'theme-choice selected' : 'theme-choice'} onClick={() => setThemeMode('light')}><span className="theme-preview light-preview"/> <span>{isMr ? 'लाइट' : 'Light'}</span>{themeMode === 'light' && <CheckCircle2 size={15}/>}</button>
+              <button className={themeMode === 'dark' ? 'theme-choice selected' : 'theme-choice'} onClick={() => setThemeMode('dark')}><span className="theme-preview dark-preview"/> <span>{isMr ? 'ब्लॅक / डार्क' : 'Black / Dark'}</span>{themeMode === 'dark' && <CheckCircle2 size={15}/>}</button>
+            </div>
+            <span className="appearance-label">{isMr ? 'अॅक्सेंट रंग' : 'Accent color'}</span>
+            <div className="accent-options">
+              {[
+                {id:'blue',label:isMr?'निळा':'Blue',hex:'#3478f6'},
+                {id:'purple',label:isMr?'जांभळा':'Purple',hex:'#8b5cf6'},
+                {id:'teal',label:isMr?'टील':'Teal',hex:'#0d9488'},
+                {id:'green',label:isMr?'हिरवा':'Green',hex:'#16a34a'},
+                {id:'orange',label:isMr?'केशरी':'Orange',hex:'#ea580c'},
+                {id:'pink',label:isMr?'गुलाबी':'Pink',hex:'#db2777'},
+                {id:'red',label:isMr?'लाल':'Red',hex:'#dc2626'},
+                {id:'gold',label:isMr?'सोनेरी':'Gold',hex:'#ca8a04'}
+              ].map(color => <button key={color.id} className={accentColor === color.id ? 'accent-swatch selected' : 'accent-swatch'} onClick={() => setAccentColor(color.id)} title={color.label} aria-label={color.label} aria-pressed={accentColor === color.id}><span style={{backgroundColor:color.hex}}/>{color.label}{accentColor === color.id && <CheckCircle2 size={13}/>}</button>)}
+            </div>
+            <p className="appearance-note">{isMr ? 'तुमची निवड या ब्राउझरमध्ये जतन होईल.' : 'Your choices are saved in this browser on this device.'}</p>
+          </section>
+        )}
         <div className="page-content page-transition" key={page}>
           <div className="page-head">
             <div>
