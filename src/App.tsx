@@ -4,7 +4,7 @@ import {
   CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
   ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu, Settings,
-  MessageSquareText, Plug, Scale, Search, Shield, ShieldCheck, Users, X
+  MessageSquareText, Plug, Scale, Search, Shield, ShieldCheck, Users, X, Palette
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
 
@@ -458,6 +458,10 @@ function ProfileEditor({ profile, isMr, onClose, onSaved }: {
 
 function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: OfficerProfile; onSignOut: () => Promise<void>; onProfileUpdate: (p: OfficerProfile) => void }) {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem('tcp-portal-language') === 'mr' ? 'mr' : 'en'))
+  type PortalTheme = 'light' | 'dark' | 'black' | 'system'
+  type PortalAccent = 'blue' | 'purple' | 'teal' | 'green' | 'graphite'
+  const [theme, setTheme] = useState<PortalTheme>(() => (['light','dark','black','system'].includes(localStorage.getItem('tcp-portal-theme') || '') ? localStorage.getItem('tcp-portal-theme') as PortalTheme : 'light'))
+  const [accent, setAccent] = useState<PortalAccent>(() => (['blue','purple','teal','green','graphite'].includes(localStorage.getItem('tcp-portal-accent') || '') ? localStorage.getItem('tcp-portal-accent') as PortalAccent : 'blue'))
   const [page, setPage] = useState<PageKey>('dashboard')
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -495,6 +499,13 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   }, [profile.id, isMr])
 
   useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
+  useEffect(() => {
+    localStorage.setItem('tcp-portal-theme', theme)
+    localStorage.setItem('tcp-portal-accent', accent)
+    document.documentElement.dataset.portalTheme = theme
+    document.documentElement.dataset.portalAccent = accent
+    document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : (theme === 'light' ? 'light' : 'dark')
+  }, [theme, accent])
 
   const t = copy[lang]
   const isAdmin = profile.role === 'admin'
@@ -536,7 +547,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   ]
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={theme} data-accent={accent}>
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-mark"><img src="https://cdn.brandfetch.io/id7xzw5I_D/w/601/h/601/theme/dark/logo.png?c=1bxid64Mup7aczewSAYMX&t=1792280141690" alt="Thane Police Commissionerate emblem" onError={(e) => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = "block"; }} /><Shield className="brand-mark-fallback" size={25} strokeWidth={1.8} /></div>
@@ -606,6 +617,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search}/>
               <kbd>⌕</kbd>
             </label>
+            <label className="theme-control" title={isMr ? 'दिसण्याची शैली बदला' : 'Customize appearance'}><Palette size={15}/><span className="theme-control-label">{isMr ? 'थीम' : 'Theme'}</span><select aria-label={isMr ? 'थीम निवडा' : 'Choose theme'} value={theme} onChange={e => setTheme(e.target.value as PortalTheme)}><option value="light">{isMr ? 'लाइट' : 'Light'}</option><option value="dark">{isMr ? 'डार्क' : 'Dark'}</option><option value="black">{isMr ? 'प्युअर ब्लॅक' : 'Pure Black'}</option><option value="system">{isMr ? 'सिस्टम' : 'System'}</option></select><select aria-label={isMr ? 'अॅक्सेंट रंग निवडा' : 'Choose accent colour'} value={accent} onChange={e => setAccent(e.target.value as PortalAccent)}><option value="blue">{isMr ? 'निळा' : 'Blue'}</option><option value="purple">{isMr ? 'जांभळा' : 'Purple'}</option><option value="teal">{isMr ? 'टील' : 'Teal'}</option><option value="green">{isMr ? 'हिरवा' : 'Green'}</option><option value="graphite">{isMr ? 'ग्रेफाइट' : 'Graphite'}</option></select></label>
             <button className="language-button" onClick={() => setLang(lang === 'en' ? 'mr' : 'en')} title={lang === 'en' ? 'Switch to Marathi' : 'Switch to English'}>
               <Languages size={16}/><span>{lang === 'en' ? 'मराठी' : 'English'}</span>
             </button>
