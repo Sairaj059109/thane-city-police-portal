@@ -186,3 +186,33 @@ input[aria-label="Search topics"]:focus {
   box-shadow: 0 0 0 3px rgba(0, 113, 227, .12);
   outline: none;
 }
+
+/* User-selectable appearance preferences. Presentation-only; authentication storage is unchanged. */
+:root{--portal-accent:#0071e3;--portal-accent-soft:#eaf3ff;--portal-surface:#fff;--portal-page:#f5f5f7;--portal-text:#1d1d1f;--portal-muted:#6e6e73;--portal-border:rgba(60,60,67,.16)}
+:root[data-portal-accent="purple"]{--portal-accent:#8b5cf6;--portal-accent-soft:#f1eaff}
+:root[data-portal-accent="teal"]{--portal-accent:#0f9f9a;--portal-accent-soft:#e2f7f5}
+:root[data-portal-accent="green"]{--portal-accent:#16834a;--portal-accent-soft:#e5f6ec}
+:root[data-portal-accent="graphite"]{--portal-accent:#52525b;--portal-accent-soft:#eeeeef}
+.app-shell{--blue:var(--portal-accent);--line:var(--portal-border);--text:var(--portal-text)}
+.app-shell .theme-control{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid var(--portal-border);border-radius:12px;background:var(--portal-surface);color:var(--portal-muted);font-size:11px}
+.theme-control select{max-width:94px;border:0;border-radius:7px;padding:5px 4px;background:var(--portal-surface);color:var(--portal-text);font:inherit;cursor:pointer;outline-offset:2px}
+.theme-control select:focus-visible{outline:2px solid var(--portal-accent)}
+.app-shell .primary-button,.app-shell .apple-file-button,.app-shell .profile-photo-button{background:var(--portal-accent)}
+.app-shell .profile-modal-kicker{color:var(--portal-accent)}
+.app-shell .profile-field input:focus{border-color:var(--portal-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--portal-accent) 16%,transparent)}
+.app-shell .apple-file-symbol,.app-shell .profile-photo-preview,.app-shell .dashboard-empty-icon{background:var(--portal-accent-soft);color:var(--portal-accent)}
+:root[data-portal-theme="dark"] .app-shell,:root[data-portal-theme="black"] .app-shell{--portal-surface:#1c1c1e;--portal-page:#111113;--portal-text:#f5f5f7;--portal-muted:#a1a1a6;--portal-border:rgba(235,235,245,.16);--portal-accent-soft:#252b35;color:var(--portal-text);background:var(--portal-page)}
+:root[data-portal-theme="black"] .app-shell{--portal-surface:#000;--portal-page:#000;--portal-border:rgba(235,235,245,.2);--portal-accent-soft:#171717;background:#000}
+@media(prefers-color-scheme:dark){:root[data-portal-theme="system"] .app-shell{--portal-surface:#1c1c1e;--portal-page:#111113;--portal-text:#f5f5f7;--portal-muted:#a1a1a6;--portal-border:rgba(235,235,245,.16);--portal-accent-soft:#252b35;color:var(--portal-text);background:var(--portal-page)}}
+:root[data-portal-theme="dark"] .app-shell .main-area,:root[data-portal-theme="black"] .app-shell .main-area{background:var(--portal-page)}
+:root[data-portal-theme="dark"] .app-shell .topbar,:root[data-portal-theme="black"] .app-shell .topbar,:root[data-portal-theme="dark"] .app-shell .panel,:root[data-portal-theme="black"] .app-shell .panel,:root[data-portal-theme="dark"] .app-shell .stat-card,:root[data-portal-theme="black"] .app-shell .stat-card,:root[data-portal-theme="dark"] .app-shell .module-card,:root[data-portal-theme="black"] .app-shell .module-card,:root[data-portal-theme="dark"] .app-shell .quick-card,:root[data-portal-theme="black"] .app-shell .quick-card{background:var(--portal-surface);border-color:var(--portal-border);color:var(--portal-text)}
+:root[data-portal-theme="dark"] .app-shell .topbar *,:root[data-portal-theme="black"] .app-shell .topbar *,:root[data-portal-theme="dark"] .app-shell .page-content h1,:root[data-portal-theme="black"] .app-shell .page-content h1,:root[data-portal-theme="dark"] .app-shell .panel h2,:root[data-portal-theme="black"] .app-shell .panel h2,:root[data-portal-theme="dark"] .app-shell .stat-card strong,:root[data-portal-theme="black"] .app-shell .stat-card strong{color:var(--portal-text)}
+:root[data-portal-theme="dark"] .app-shell .sidebar,:root[data-portal-theme="black"] .app-shell .sidebar{background:var(--portal-surface);border-color:var(--portal-border)}
+:root[data-portal-theme="dark"] .app-shell .sidebar *,:root[data-portal-theme="black"] .app-shell .sidebar *{border-color:var(--portal-border)}
+:root[data-portal-theme="dark"] .app-shell input,:root[data-portal-theme="black"] .app-shell input,:root[data-portal-theme="dark"] .app-shell textarea,:root[data-portal-theme="black"] .app-shell textarea,:root[data-portal-theme="dark"] .app-shell select,:root[data-portal-theme="black"] .app-shell select{background:var(--portal-surface);color:var(--portal-text);border-color:var(--portal-border)}
+:root[data-portal-theme="dark"] .app-shell .theme-control,:root[data-portal-theme="black"] .app-shell .theme-control{background:var(--portal-surface);border-color:var(--portal-border)}
+:root[data-portal-theme="dark"] .app-shell .profile-modal,:root[data-portal-theme="black"] .app-shell .profile-modal{background:#1c1c1e;color:#f5f5f7;border-color:var(--portal-border)}
+:root[data-portal-theme="dark"] .app-shell .profile-modal h2,:root[data-portal-theme="black"] .app-shell .profile-modal h2,:root[data-portal-theme="dark"] .app-shell .profile-field,:root[data-portal-theme="black"] .app-shell .profile-field,:root[data-portal-theme="dark"] .app-shell .profile-readonly strong,:root[data-portal-theme="black"] .app-shell .profile-readonly strong{color:#f5f5f7}
+:root[data-portal-theme="dark"] .app-shell .profile-photo-picker,:root[data-portal-theme="black"] .app-shell .profile-photo-picker,:root[data-portal-theme="dark"] .app-shell .profile-readonly,:root[data-portal-theme="black"] .app-shell .profile-readonly{background:#2c2c2e;border-color:var(--portal-border)}
+@media(max-width:760px){.theme-control-label{display:none}.app-shell .theme-control{gap:3px;padding:4px}.theme-control select{max-width:70px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){.app-shell *{scroll-behavior:auto}}
