@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound,
+  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound, Sparkles, Zap, Bot, Cloud, BrainCircuit,
   CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
   ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu,
@@ -1031,17 +1031,38 @@ function GenericPage({ isMr, icon: Icon, title, intro, rows }: any) {
 }
 
 function IntegrationsPage({ isMr }: any) {
-  const items = [
+  const officialItems = [
     { name: 'CCTNS', desc: isMr ? 'अधिकृत प्रवेश व इंटरफेस आवश्यक.' : 'Official authorisation and interface required.', status: isMr ? 'अधिकृत पोर्टल' : 'Official portal', icon: Database },
     { name: 'ICJS', desc: isMr ? 'अधिकृत मंजुरी व इंटरफेस आवश्यक.' : 'Official approval and interface required.', status: 'Official portal', icon: Plug },
     { name: 'India Code', desc: isMr ? 'अधिकृत कायदे संकेतस्थळाचा दुवा.' : 'Official legislation portal.', status: isMr ? 'बाह्य दुवा' : 'External link', icon: Scale },
     { name: 'Supreme Court / Bombay High Court', desc: isMr ? 'अधिकृत न्यायनिर्णय शोध दुवे.' : 'Official judgment research portals.', status: 'External link', icon: Gavel }
   ]
+  const cloudAi = [
+    { name: 'Google Gemini', desc: isMr ? 'क्लाउड AI; स्थानिक GPU किंवा विशेष PC हार्डवेअर लागत नाही. मोफत वापर मर्यादा लागू.' : 'Hosted cloud AI; no local GPU or special PC hardware. Free-tier limits apply.', url: 'https://aistudio.google.com/apikey', status: isMr ? 'मोफत स्तर उपलब्ध' : 'Free tier available', icon: Sparkles },
+    { name: 'GroqCloud', desc: isMr ? 'क्लाउडवर होस्ट केलेले मॉडेल; API की आवश्यक.' : 'Hosted models with a rate-limited free API tier; API key required.', url: 'https://console.groq.com/keys', status: isMr ? 'मोफत स्तर उपलब्ध' : 'Free tier available', icon: Zap },
+    { name: 'OpenRouter', desc: isMr ? 'मोफत मॉडेल्स निवडता येतात; मर्यादा आणि मॉडेलनुसार अटी लागू.' : 'Offers selected free models; request limits and model-specific terms apply.', url: 'https://openrouter.ai/settings/keys', status: isMr ? 'मोफत मॉडेल्स' : 'Free models available', icon: Bot },
+    { name: 'Cloudflare Workers AI', desc: isMr ? 'क्लाउड इन्फरन्स; Cloudflare खाते आणि टोकन आवश्यक.' : 'Hosted inference; Cloudflare account and API token required.', url: 'https://dash.cloudflare.com/', status: isMr ? 'मोफत कोटा उपलब्ध' : 'Free quota available', icon: Cloud },
+    { name: 'Cohere', desc: isMr ? 'विकास व मूल्यमापनासाठी मोफत API प्रवेश उपलब्ध असू शकतो.' : 'Free evaluation access may be available; check current terms and limits.', url: 'https://dashboard.cohere.com/api-keys', status: isMr ? 'मूल्यमापन स्तर' : 'Evaluation tier', icon: BrainCircuit }
+  ]
   return (
     <div className="page-stack">
       <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'अधिकृत जोडणी धोरण' : 'Authorised integration policy'}</strong><p>{isMr ? 'शासकीय प्रणालींसाठी अधिकृत परवानगी आणि मंजूर इंटरफेस आवश्यक आहे.' : 'Government systems require official authorisation and approved interfaces.'}</p></div></div>
+      <section className="panel" style={{ padding: 18 }}>
+        <div className="panel-heading"><div><h2>{isMr ? 'क्लाउड AI कनेक्टर्स' : 'Hosted AI connectors'}</h2><p>{isMr ? 'हे AI प्रदाते त्यांच्या सर्व्हरवर चालतात; तुमच्या PC वर AI मॉडेल चालवण्याची गरज नाही.' : 'These AI providers run on their own servers; no local AI model, GPU, or special PC hardware is needed.'}</p></div><span className="connection-pill link-only"><i/>{isMr ? 'सेटअप आवश्यक' : 'Setup required'}</span></div>
+        <div className="integration-grid">
+          {cloudAi.map(it => {
+            const Icon = it.icon
+            return <div className="integration-card" key={it.name}>
+              <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{it.status}</span></div>
+              <h3>{it.name}</h3><p>{it.desc}</p>
+              <div className="integration-bottom"><span>{isMr ? 'स्थिती' : 'Status'}: <b>{isMr ? 'अजून जोडलेले नाही' : 'Not connected'}</b></span><a href={it.url} target="_blank" rel="noreferrer" aria-label={`Open ${it.name} setup`}><ExternalLink size={15}/></a></div>
+            </div>
+          })}
+        </div>
+        <p className="muted" style={{ marginTop: 14 }}>{isMr ? 'महत्त्वाचे: या कार्ड्स सेटअप दुवे आहेत, सक्रिय AI जोडणी नाहीत. प्रत्यक्ष AI वापरण्यासाठी API की आणि सुरक्षित सर्व्हर-साइड फंक्शन आवश्यक आहे. गुप्त API की सार्वजनिक GitHub कोडमध्ये टाकू नका. गोपनीय पोलीस माहिती बाह्य AI कडे पाठवू नका.' : 'Important: these are setup links, not active AI connections yet. Actual AI use requires an API key and a secure server-side function. Never put secret API keys in public GitHub code. Do not send confidential police information to external AI services.'}</p>
+      </section>
       <div className="integration-grid">
-        {items.map(it => {
+        {officialItems.map(it => {
           const Icon = it.icon
           return (
             <div className="integration-card" key={it.name}>
