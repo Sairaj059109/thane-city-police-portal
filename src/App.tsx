@@ -460,7 +460,7 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-mark"><Shield size={25} strokeWidth={1.8} /></div>
-          <div><strong>THANE CITY</strong><span>POLICE • DIGITAL</span></div>
+          <div className="brand-copy"><strong>THANE CITY POLICE</strong><span>DIGITAL WORKSPACE</span></div>
           <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}><X size={18}/></button>
         </div>
         <div className="sidebar-label">{isMr ? 'मुख्य मेनू' : 'WORKSPACE'}</div>
