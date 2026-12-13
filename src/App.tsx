@@ -1239,11 +1239,7 @@ function Root() {
   // Session policy: 15 minutes without activity, 8 hours maximum per browser tab.
   // Timestamps live only in sessionStorage and are cleared when the tab session ends.
   useEffect(() => {
-    if (!userId) {
-      sessionStorage.removeItem('tcp-session-started-at')
-      sessionStorage.removeItem('tcp-session-last-active-at')
-      return
-    }
+    if (!userId) return
 
     const idleLimitMs = 15 * 60 * 1000
     const maximumSessionMs = 8 * 60 * 60 * 1000
@@ -1359,6 +1355,8 @@ function Root() {
         // Deferred: querying inside this callback can stall supabase-js
         setTimeout(() => void fetchProfile(session.user.id), 0)
       } else {
+        sessionStorage.removeItem('tcp-session-started-at')
+        sessionStorage.removeItem('tcp-session-last-active-at')
         setProfile(null)
       }
     })
@@ -1382,6 +1380,8 @@ function Root() {
   }
 
   const handleSignOut = async () => {
+    sessionStorage.removeItem('tcp-session-started-at')
+    sessionStorage.removeItem('tcp-session-last-active-at')
     await supabase.auth.signOut()
     setProfile(null)
   }
