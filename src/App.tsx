@@ -156,7 +156,7 @@ function FileVault({ section, userId, isAdmin, isMr = false }: { section: string
 
   const deleteFile = async (file: StoredFile) => {
     if (!(isAdmin || file.owner_id === userId)) return setMsg(isMr ? 'फाइल हटवण्याची परवानगी नाही.' : 'You do not have permission to delete this file.')
-    if (!window.confirm(`${isMr ? 'ही फाइल हटवायची?' : 'Delete this file?'} ${file.name.replace(/^\\d+_/, '')}`)) return
+    if (!window.confirm(`${isMr ? 'ही फाइल हटवायची?' : 'Delete this file?'} ${file.name.replace(/^\d+_/, '')}`)) return
     setBusy(true)
     const { error } = await bucket().remove([`${section}/${file.name}`])
     setBusy(false)
