@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound, Sparkles, Zap, Bot, Cloud, BrainCircuit,
   CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
   ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
-  Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu,
+  Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu, Settings,
   MessageSquareText, Plug, Scale, Search, Shield, ShieldCheck, Users, X
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
