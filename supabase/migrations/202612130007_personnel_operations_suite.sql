@@ -67,3 +67,39 @@ create policy "users may update own acknowledgement time" on public.portal_work_
 using (public.portal_user_is_approved() and user_id = auth.uid()) with check (public.portal_user_is_approved() and user_id = auth.uid());
 grant select, insert, update on public.portal_work_items to authenticated;
 grant select, insert, update on public.portal_work_item_acknowledgements to authenticated;
+
+-- Immutable audit history for creates and updates in the administrative workspace.
+create table if not exists public.portal_work_item_audit (
+  id bigint generated always as identity primary key,
+  item_id uuid not null,
+  actor_id uuid references auth.users(id) on delete set null,
+  action text not null check (action in ('INSERT','UPDATE')),
+  before_row jsonb,
+  after_row jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists portal_work_item_audit_item_created_idx on public.portal_work_item_audit (item_id, created_at desc);
+alter table public.portal_work_item_audit enable row level security;
+drop policy if exists "admins read work item audit" on public.portal_work_item_audit;
+create policy "admins read work item audit" on public.portal_work_item_audit for select to authenticated
+using (public.portal_user_is_admin());
+revoke all on public.portal_work_item_audit from anon, authenticated;
+grant select on public.portal_work_item_audit to authenticated;
+
+create or replace function public.log_portal_work_item_change()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.portal_work_item_audit (item_id, actor_id, action, after_row)
+    values (new.id, auth.uid(), 'INSERT', to_jsonb(new));
+    return new;
+  end if;
+  insert into public.portal_work_item_audit (item_id, actor_id, action, before_row, after_row)
+  values (new.id, auth.uid(), 'UPDATE', to_jsonb(old), to_jsonb(new));
+  return new;
+end;
+$$;
+drop trigger if exists log_portal_work_item_change on public.portal_work_items;
+create trigger log_portal_work_item_change after insert or update on public.portal_work_items
+for each row execute function public.log_portal_work_item_change();
