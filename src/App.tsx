@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound, Sparkles, Zap, Bot, Cloud, BrainCircuit,
   CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
@@ -286,6 +286,8 @@ function ImportRecords({ userId, types, stations, onDone, isMr = false }: { user
 function StationRegister({ userId, section, canImport, isMr = false }: { userId: string; section: string; canImport: boolean; isMr?: boolean }) {
   const TYPES = SECTIONS[section]
   const [rows, setRows] = useState<Entry[]>([])
+  // Guard against an in-flight/stale SELECT reintroducing a row after deletion.
+  const deletedIds = useRef(new Set<number>())
   const [type, setType] = useState(TYPES[0])
   const [title, setTitle] = useState('')
   const [details, setDetails] = useState('')
@@ -305,7 +307,7 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
   const load = async () => {
     const { data, error } = await supabase.from('station_records').select('*').in('entry_type', TYPES).order('id', { ascending: false }).limit(200)
     if (error) setMsg(error.message)
-    else setRows(data as Entry[])
+    else setRows((data as Entry[]).filter(entry => !deletedIds.current.has(entry.id)))
   }
   useEffect(() => { void load() }, [])
 
@@ -315,6 +317,10 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
     const channel = supabase.channel(`station-register-${section}-${userId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'station_records' }, (payload: any) => {
         const record = (payload.new || payload.old) as Entry | undefined
+        if (payload.eventType === 'DELETE' && record?.id != null) {
+          deletedIds.current.add(record.id)
+          setRows(current => current.filter(entry => entry.id !== record.id))
+        }
         if (!record || TYPES.includes(record.entry_type)) void load()
       })
       .subscribe()
@@ -351,8 +357,9 @@ function StationRegister({ userId, section, canImport, isMr = false }: { userId:
     setBusy(false)
     if (error) { setMsg(error.message); return }
     if (!data?.length) { setMsg(isMr ? 'नोंद हटवता आली नाही. फक्त नोंद तयार करणारा किंवा प्रशासक हटवू शकतो.' : 'Entry was not deleted. Only its creator or an admin may delete it.'); return }
-    // Remove the row immediately after the server confirms deletion so a
-    // transient refresh/read error cannot leave a deleted entry on screen.
+    // Keep the row hidden for this mounted register even if an older in-flight
+    // SELECT or the realtime DELETE event races with the post-delete refresh.
+    deletedIds.current.add(r.id)
     setRows(current => current.filter(entry => entry.id !== r.id))
     setMsg(isMr ? `${label} हटवली.` : `${label} deleted.`)
     await load()
