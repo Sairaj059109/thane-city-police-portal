@@ -407,11 +407,37 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
   const [query, setQuery] = useState('')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [lawQuery, setLawQuery] = useState('')
-  const [noticeOpen, setNoticeOpen] = useState(true)
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [notifications, setNotifications] = useState<{id:string;kind:'record'|'admin';title:string;body:string;created_at:string;station?:string|null}[]>([])
+  const [adminMessageTitle, setAdminMessageTitle] = useState('')
+  const [adminMessageBody, setAdminMessageBody] = useState('')
+  const [adminMessageStatus, setAdminMessageStatus] = useState('')
+  const [sendingAdminMessage, setSendingAdminMessage] = useState(false)
   const [profileEditorOpen, setProfileEditorOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState('')
 
   useEffect(() => { let alive = true; void (async () => { const { data } = await supabase.auth.getUser(); const path = data.user?.user_metadata?.avatar_path as string | undefined; if (path) { const { data: signed } = await supabase.storage.from('station-files').createSignedUrl(path, 3600); if (alive) setAvatarUrl(signed?.signedUrl || '') } else if (alive) setAvatarUrl('') })(); return () => { alive = false } }, [profile.id, profile.full_name])
+
+  useEffect(() => {
+    let alive = true
+    const loadNotifications = async () => {
+      const [recordsResult, messagesResult] = await Promise.all([
+        supabase.from('station_records').select('id,title,entry_type,status,created_at,station').order('created_at',{ascending:false}).limit(20),
+        supabase.from('admin_messages').select('id,title,message,created_at').order('created_at',{ascending:false}).limit(20)
+      ])
+      if (!alive) return
+      const records = (recordsResult.data || []).map((r:any) => ({ id:String(r.id), kind:'record' as const, title:r.title || r.entry_type || (isMr ? 'नोंद अद्ययावत' : 'Record updated'), body:[r.entry_type, r.status].filter(Boolean).join(' · '), created_at:r.created_at, station:r.station }))
+      const messages = (messagesResult.data || []).map((m:any) => ({ id:String(m.id), kind:'admin' as const, title:m.title, body:m.message, created_at:m.created_at }))
+      setNotifications([...messages, ...records].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).slice(0,30))
+    }
+    void loadNotifications()
+    const channel = supabase.channel('portal-notifications-'+profile.id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'station_records'},()=>void loadNotifications())
+      .on('postgres_changes',{event:'*',schema:'public',table:'admin_messages'},()=>void loadNotifications())
+      .subscribe()
+    return () => { alive = false; void supabase.removeChannel(channel) }
+  }, [profile.id, isMr])
 
   useEffect(() => { localStorage.setItem('tcp-portal-language', lang); document.documentElement.lang = lang === 'mr' ? 'mr' : 'en' }, [lang])
 
@@ -529,8 +555,8 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
             <button className="language-button" onClick={() => setLang(lang === 'en' ? 'mr' : 'en')} title={lang === 'en' ? 'Switch to Marathi' : 'Switch to English'}>
               <Languages size={16}/><span>{lang === 'en' ? 'मराठी' : 'English'}</span>
             </button>
-            <button className="icon-button notification-button" aria-label="Notifications" onClick={() => setNoticeOpen(!noticeOpen)}>
-              <Bell size={18}/><i/>
+            <button className="icon-button notification-button" aria-label={isMr ? 'सूचना' : 'Notifications'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(!notificationsOpen)}>
+              <Bell size={18}/>{notifications.length > 0 && <i/>}
             </button>
             <button className="top-avatar profile-trigger" onClick={() => setProfileEditorOpen(true)} aria-label={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"} title={isMr ? "प्रोफाइल संपादित करा" : "Edit profile"}>{avatarUrl ? <img src={avatarUrl} alt="" /> : initials}</button>
           </div>
@@ -549,12 +575,15 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
             </div>
           </div>
 
-          {noticeOpen && (
-            <div className="notice-banner">
-              <div className="notice-icon"><ShieldCheck size={19}/></div>
-              <div><strong>{t.notices}</strong><p>{t.noticeText}</p></div>
-              <button onClick={() => setNoticeOpen(false)} aria-label="Dismiss notice"><X size={16}/></button>
-            </div>
+          {notificationsOpen && (
+            <section className="panel notification-panel" aria-label={isMr ? 'सूचना केंद्र' : 'Notification centre'}>
+              <div className="panel-heading"><div><h2>{isMr ? 'सूचना केंद्र' : 'Notification centre'}</h2><p>{isMr ? 'फक्त अद्ययावत नोंदी आणि प्रशासकाचे संदेश' : 'Only updated records and administrator messages'}</p></div><button className="icon-button" onClick={() => setNotificationsOpen(false)} aria-label={isMr ? 'बंद करा' : 'Close'}><X size={16}/></button></div>
+              {!notifications.length && <p className="notification-empty">{isMr ? 'अद्ययावत नोंदी किंवा प्रशासकाचे संदेश नाहीत.' : 'No updated records or administrator messages yet.'}</p>}
+              <div className="notification-list">{notifications.map(n => <article className="notification-item" key={n.kind + n.id}><span className="notification-kind">{n.kind === 'admin' ? (isMr ? 'प्रशासक संदेश' : 'ADMIN MESSAGE') : (isMr ? 'डेटा अपडेट' : 'DATA UPDATE')}</span><strong>{n.title}</strong>{n.body && <p>{n.body}</p>}<small>{n.station ? n.station + ' · ' : ''}{new Date(n.created_at).toLocaleString(isMr ? 'mr-IN' : 'en-IN')}</small></article>)}</div>
+              {isAdmin && <form className="admin-notification-form" onSubmit={e => { e.preventDefault(); void (async () => { setSendingAdminMessage(true); setAdminMessageStatus(''); const { error } = await supabase.from('admin_messages').insert({ title: adminMessageTitle.trim(), message: adminMessageBody.trim(), created_by: profile.id }); setSendingAdminMessage(false); if (error) { setAdminMessageStatus(isMr ? 'संदेश पाठवता आला नाही. admin_messages डेटाबेस सेटअप तपासा.' : 'Could not send message. Check the admin_messages database setup.'); return; } setAdminMessageTitle(''); setAdminMessageBody(''); setAdminMessageStatus(isMr ? 'प्रशासक संदेश पाठवला.' : 'Admin message sent.'); const { data } = await supabase.from('admin_messages').select('id,title,message,created_at').order('created_at',{ascending:false}).limit(20); if (data) setNotifications(prev => [...data.map((m:any)=>({id:m.id,kind:'admin' as const,title:m.title,body:m.message,created_at:m.created_at})), ...prev.filter(n=>n.kind==='record')].slice(0,30)); })() }}>
+                <strong>{isMr ? 'प्रशासक संदेश पाठवा' : 'Send an administrator message'}</strong><input required maxLength={140} value={adminMessageTitle} onChange={e=>setAdminMessageTitle(e.target.value)} placeholder={isMr ? 'संदेशाचा विषय' : 'Message title'}/><textarea required maxLength={2000} rows={3} value={adminMessageBody} onChange={e=>setAdminMessageBody(e.target.value)} placeholder={isMr ? 'संदेश लिहा…' : 'Write a message…'}/><button className="primary-button" disabled={sendingAdminMessage}>{sendingAdminMessage ? (isMr ? 'पाठवत आहे…' : 'Sending…') : (isMr ? 'संदेश पाठवा' : 'Send message')}</button>{adminMessageStatus && <p role="status">{adminMessageStatus}</p>}
+              </form>}
+            </section>
           )}
 
           {page === 'dashboard' && (
