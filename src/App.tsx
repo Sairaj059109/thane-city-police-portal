@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound, Sparkles, Zap, Bot, Cloud, BrainCircuit,
-  CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Database,
+  Activity, ArrowDownRight, ArrowUpRight, Bell, BookOpen, BriefcaseBusiness, Camera, Save, UserRound,
+  CalendarClock, CheckCircle2, ChevronDown, ClipboardList,
   ExternalLink, FileText, Fingerprint, FolderLock, Gavel, Home,
   Languages, LayoutDashboard, ListChecks, LockKeyhole, MapPinned, Menu, Settings,
-  MessageSquareText, Plug, Scale, Search, Shield, ShieldCheck, Users, X
+  MessageSquareText, Scale, Search, Shield, ShieldCheck, Users, X
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, type OfficerProfile } from './supabaseClient'
 
@@ -12,7 +12,7 @@ type Lang = 'en' | 'mr'
 type PageKey =
   | 'dashboard' | 'complaints' | 'law' | 'topics' | 'cases'
   | 'registers' | 'personnel' | 'patrol' | 'courts'
-  | 'documents' | 'leave' | 'tasks' | 'security' | 'integrations' | 'users' | 'admin'
+  | 'documents' | 'leave' | 'tasks' | 'security' | 'users' | 'admin'
 type IconType = typeof Home
 
 const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string }[] = [
@@ -29,7 +29,6 @@ const nav: { key: PageKey; icon: IconType; en: string; mr: string; group: string
   { key: 'leave', icon: CalendarClock, en: 'Leave management', mr: 'रजा व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'tasks', icon: ListChecks, en: 'Tasks & deadlines', mr: 'कामे व मुदती', group: 'ADMINISTRATION' },
   { key: 'security', icon: ShieldCheck, en: 'Security & access', mr: 'सुरक्षा व प्रवेश', group: 'ADMINISTRATION' },
-  { key: 'integrations', icon: Plug, en: 'Integration hub', mr: 'एकत्रीकरण केंद्र', group: 'ADMINISTRATION' },
   { key: 'users', icon: Users, en: 'User management', mr: 'वापरकर्ता व्यवस्थापन', group: 'ADMINISTRATION' },
   { key: 'admin', icon: Settings, en: 'Admin & audit', mr: 'प्रशासन व ऑडिट', group: 'ADMINISTRATION' }
 ]
@@ -518,7 +517,6 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
     { key: 'leave' as PageKey, icon: CalendarClock, title: isMr ? 'रजा व्यवस्थापन' : 'Leave management', desc: isMr ? 'रजेचे अर्ज व मंजुरी स्थिती' : 'Leave requests and approval status', count: '—' },
     { key: 'tasks' as PageKey, icon: ListChecks, title: isMr ? 'कामे व मुदती' : 'Tasks & deadlines', desc: isMr ? 'कामांची जबाबदारी व प्रगती' : 'Assignments, due dates and progress', count: '—' },
     { key: 'security' as PageKey, icon: ShieldCheck, title: isMr ? 'सुरक्षा व प्रवेश' : 'Security & access', desc: isMr ? 'प्रवेश धोरणे व पडताळणी सूची' : 'Access policies and review checklist', count: '!' },
-    { key: 'integrations' as PageKey, icon: Plug, title: isMr ? 'एकत्रीकरण केंद्र' : 'Integration hub', desc: isMr ? 'अधिकृत पोर्टल जोडणी' : 'Official portal connectors', count: '04' },
     { key: 'admin' as PageKey, icon: Settings, title: isMr ? 'प्रशासन व ऑडिट' : 'Admin & audit', desc: isMr ? 'अधिकारी मंजुरी, भूमिका व नियंत्रण' : 'Officer approvals, roles and controls', count: '03' },
     { key: 'personnel' as PageKey, icon: CalendarClock, title: isMr ? 'ड्युटी नियोजन' : 'Duty planning', desc: isMr ? 'शिफ्ट व ड्युटी नेमणुका' : 'Shift and duty assignments', count: '05' }
   ]
@@ -644,7 +642,6 @@ function PortalWorkspace({ profile, onSignOut, onProfileUpdate }: { profile: Off
           {page === 'leave' && <LeaveManager profile={profile} isMr={isMr} />}
           {page === 'tasks' && <TaskManager profile={profile} isMr={isMr} />}
           {page === 'security' && <SecurityPage isMr={isMr} />}
-          {page === 'integrations' && <IntegrationsPage isMr={isMr} />}
           {(page === 'admin' || page === 'users') && isAdmin && <AdminPage isMr={isMr} currentProfile={profile} />}
 
           <footer className="footer">
@@ -1035,75 +1032,6 @@ function GenericPage({ isMr, icon: Icon, title, intro, rows }: any) {
   )
 }
 
-function IntegrationsPage({ isMr }: any) {
-  const officialItems = [
-    { name: 'CCTNS', desc: isMr ? 'अधिकृत प्रवेश व इंटरफेस आवश्यक.' : 'Official authorisation and interface required.', status: isMr ? 'अधिकृत पोर्टल' : 'Official portal', icon: Database },
-    { name: 'ICJS', desc: isMr ? 'अधिकृत मंजुरी व इंटरफेस आवश्यक.' : 'Official approval and interface required.', status: 'Official portal', icon: Plug },
-    { name: 'India Code', desc: isMr ? 'अधिकृत कायदे संकेतस्थळाचा दुवा.' : 'Official legislation portal.', status: isMr ? 'बाह्य दुवा' : 'External link', icon: Scale },
-    { name: 'Supreme Court / Bombay High Court', desc: isMr ? 'अधिकृत न्यायनिर्णय शोध दुवे.' : 'Official judgment research portals.', status: 'External link', icon: Gavel }
-  ]
-  const cloudAi = [
-    { id:'gemini', name:'Google Gemini', url:'https://aistudio.google.com/apikey', desc:'Gemini API key; hosted cloud AI.', icon:Sparkles, oauth:'Google OAuth is not configured for this app; use an API key.' },
-    { id:'groq', name:'GroqCloud', url:'https://console.groq.com/keys', desc:'Hosted models; API key and provider limits apply.', icon:Zap, oauth:'API key only in this implementation.' },
-    { id:'openrouter', name:'OpenRouter', url:'https://openrouter.ai/settings/keys', desc:'Selected free models may be available; model limits vary.', icon:Bot, oauth:'API key only in this implementation.' },
-    { id:'cloudflare', name:'Cloudflare Workers AI', url:'https://dash.cloudflare.com/', desc:'Cloud inference; account and token required.', icon:Cloud, oauth:'Token/API connection not enabled yet; shown as unsupported.' },
-    { id:'cohere', name:'Cohere', url:'https://dashboard.cohere.com/api-keys', desc:'API access and limits depend on account plan.', icon:BrainCircuit, oauth:'API key only; live test not enabled yet.' },
-    { id:'openai', name:'OpenAI API', url:'https://platform.openai.com/api-keys', desc:'API billing is separate from ChatGPT subscriptions.', icon:Bot, oauth:'ChatGPT login OAuth is not enabled; use an API key.' },
-    { id:'anthropic', name:'Anthropic Claude API', url:'https://console.anthropic.com/settings/keys', desc:'API access and billing depend on the provider account.', icon:Sparkles, oauth:'Claude consumer login is not an API connection; use an API key.' },
-    { id:'sarvam', name:'Sarvam AI', url:'https://dashboard.sarvam.ai/', desc:'Use credentials from an eligible Sarvam API account.', icon:BrainCircuit, oauth:'Not yet supported for live requests; credentials are not accepted yet.' }
-  ]
-  const [connections,setConnections] = useState<string[]>([])
-  const [busy,setBusy] = useState(false)
-  const [message,setMessage] = useState('')
-  const [messageError,setMessageError] = useState(false)
-  const callAi = async (body:Record<string,unknown>) => {
-    setBusy(true); setMessage(''); setMessageError(false)
-    const { data,error } = await supabase.functions.invoke('user-ai-connections',{body})
-    setBusy(false)
-    if (error || data?.error) { setMessage(data?.error || error?.message || 'Request failed.'); setMessageError(true); return null }
-    return data
-  }
-  const loadConnections = async () => {
-    const data = await callAi({action:'list'})
-    if (data?.connections) setConnections(data.connections.map((x:any)=>x.provider))
-  }
-  useEffect(() => { void loadConnections() }, [])
-  const disconnect = async (id:string) => {
-    const data = await callAi({action:'disconnect',provider:id})
-    if (data?.ok) { setConnections(old=>old.filter(x=>x!==id)); setMessage(isMr?'जोडणी काढली.':'Connection removed.'); setMessageError(false) }
-  }
-  const testConnection = async (id:string) => {
-    const data = await callAi({action:'test',provider:id})
-    if (data?.ok) { setMessage(data.message || 'Test successful.'); setMessageError(false) }
-  }
-  return (
-    <div className="page-stack">
-      <div className="integration-warning"><Shield size={20}/><div><strong>{isMr ? 'वैयक्तिक AI जोडणी' : 'Personal AI connections'}</strong><p>{isMr ? 'प्रत्येक वापरकर्ता स्वतःची API की जोडतो. की सर्व्हरवर एन्क्रिप्ट करून ठेवली जाते.' : 'Each signed-in user manages their own API keys. Keys are encrypted before server-side storage and are never displayed again.'}</p></div></div>
-      <section className="panel" style={{padding:18}}>
-        <div className="panel-heading"><div><h2>{isMr?'तुमच्या जोडण्या':'Your AI connections'}</h2><p>Free usage is not guaranteed. Requests stop on provider quota/payment errors; this portal will not upgrade or retry automatically.</p></div></div>
-        <div className="integration-grid">
-          {cloudAi.map(it => {
-            const Icon=it.icon, connected=connections.includes(it.id)
-            return <div className="integration-card" key={it.id}>
-              <div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{connected?'Connected':'Not connected'}</span></div>
-              <h3>{it.name}</h3><p>{it.desc}</p><p className="muted" style={{fontSize:12}}>{it.oauth}</p>
-              <div className="integration-bottom"><a href={it.url} target="_blank" rel="noreferrer">Provider dashboard <ExternalLink size={14}/></a>
-                {connected ? <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" className="secondary-button" disabled={busy} onClick={()=>void testConnection(it.id)}>Test</button><button type="button" className="secondary-button" disabled={busy} onClick={()=>void disconnect(it.id)}>Disconnect</button></div> : <span className="muted">Setup required</span>}
-              </div>
-            </div>
-          })}
-        </div>
-        <p className="muted" style={{marginTop:14}}>OAuth sign-in is not advertised as available unless an official provider OAuth app and redirect configuration have been set up. Live requests are enabled only for the providers explicitly implemented by the server function. Never send confidential police records to an external AI without department approval.</p>
-      </section>
-      <div className="integration-grid">
-        {officialItems.map(it => {
-          const Icon=it.icon
-          return <div className="integration-card" key={it.name}><div className="integration-card-top"><span className="integration-icon"><Icon size={20}/></span><span className="connection-pill link-only"><i/>{it.status}</span></div><h3>{it.name}</h3><p>{it.desc}</p><div className="integration-bottom"><span>{isMr?'प्रकार':'Type'}: <b>{it.status}</b></span>{it.name==='India Code'?<a href="https://www.indiacode.nic.in/" target="_blank" rel="noreferrer" aria-label="Open India Code"><ExternalLink size={15}/></a>:it.name.includes('Court')?<a href="https://www.sci.gov.in/" target="_blank" rel="noreferrer" aria-label="Open Supreme Court"><ExternalLink size={15}/></a>:<LockKeyhole size={15}/>}</div></div>
-        })}
-      </div>
-    </div>
-  )
-}
 
 function AdminPage({ isMr, currentProfile }: { isMr: boolean; currentProfile: OfficerProfile }) {
   const [profiles, setProfiles] = useState<OfficerProfile[]>([])
