@@ -205,6 +205,41 @@ function ImportRecords({ userId, types, stations, onDone, isMr = false }: { user
   // Header-only template avoids invented station names or records.
   const template = 'type,station,subject,details,status,date\n'
 
+  const csvCell = (value: unknown) => {
+    const text = value == null ? '' : String(value)
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+
+  const exportRecords = async () => {
+    setBusy(true)
+    setMsg(isMr ? 'नोंदी निर्यात होत आहेत…' : 'Exporting records…')
+    const { data, error } = await supabase.from('station_records')
+      .select('entry_type,station,title,details,status,created_at')
+      .in('entry_type', types)
+      .order('id', { ascending: false })
+      .limit(5000)
+    setBusy(false)
+    if (error) return setMsg(error.message)
+    const rows = [
+      ['type', 'station', 'subject', 'details', 'status', 'date'],
+      ...(data ?? []).map(r => {
+        const d = r.created_at ? new Date(r.created_at) : null
+        const date = d && !Number.isNaN(d.getTime()) ? `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}` : ''
+        return [r.entry_type, r.station, r.title, r.details, r.status, date]
+      })
+    ]
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `station-records-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+    setMsg(isMr ? `${data?.length ?? 0} नोंदी CSV मध्ये निर्यात केल्या.` : `${data?.length ?? 0} records exported to CSV.`)
+  }
+
   const run = async (input: HTMLInputElement) => {
     const file = input.files?.[0]
     if (!file) return
@@ -240,7 +275,10 @@ function ImportRecords({ userId, types, stations, onDone, isMr = false }: { user
     <h2>{isMr ? 'जुन्या नोंदी आयात करा (प्रशासक)' : 'Import old records (admin)'}</h2>
     <p>{isMr ? 'CSV फाइल, जास्तीत जास्त 500 नोंदी. परवानगी असलेले प्रकार: ' : 'CSV file, up to 500 records. Allowed types: '}{types.join(', ')}.</p>
     <p><a href={`data:text/csv;charset=utf-8,${encodeURIComponent('\uFEFF' + template)}`} download="records-template.csv">{isMr ? 'नमुना डाउनलोड करा' : 'Download template'}</a></p>
-    <AppleFilePicker id="records-import-file" accept=".csv" disabled={busy} label={isMr ? "CSV फाइल निवडा" : "Choose a CSV file"} hint={isMr ? "CSV फाइल • कमाल 500 नोंदी" : "CSV file • up to 500 records"} onSelect={input => void run(input)} />
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+      <AppleFilePicker id="records-import-file" accept=".csv" disabled={busy} label={isMr ? "CSV फाइल निवडा" : "Choose a CSV file"} hint={isMr ? "CSV फाइल • कमाल 500 नोंदी" : "CSV file • up to 500 records"} onSelect={input => void run(input)} />
+      <button type="button" className="outline-button" disabled={busy} onClick={() => void exportRecords()}>{isMr ? 'नोंदी निर्यात करा (CSV)' : 'Export records (CSV)'}</button>
+    </div>
     {msg && <p role="status">{msg}</p>}
   </section>
 }
