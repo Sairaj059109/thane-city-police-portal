@@ -7,7 +7,16 @@ begin;
 alter table public.station_records enable row level security;
 
 grant select, insert, update, delete on table public.station_records to authenticated;
-grant usage, select on all sequences in schema public to authenticated;
+do $$
+declare
+  seq_name text;
+begin
+  seq_name := pg_get_serial_sequence('public.station_records', 'id');
+  if seq_name is not null then
+    execute format('grant usage, select on sequence %s to authenticated', seq_name);
+  end if;
+end;
+$$;
 
 drop policy if exists "approved users read station records" on public.station_records;
 create policy "approved users read station records"
